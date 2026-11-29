@@ -1,0 +1,18 @@
+---
+source: tests/diagrams.rs
+expression: "render(\"usecase\", &input)"
+input_file: tests/cases/usecase/dependency-lane.txt
+---
++ S --------------+
+|                 |
+| ( A )           |
+|   :             |
+|   : include...+ |
+|               : |
+| ( B )         : |
+|               : |
+|               : |
+|   v...........+ |
+| ( C )           |
+|                 |
++-----------------+

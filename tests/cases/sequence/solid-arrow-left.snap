@@ -1,0 +1,12 @@
+---
+source: tests/diagrams.rs
+expression: "render(\"sequence\", &input)"
+input_file: tests/cases/sequence/solid-arrow-left.txt
+---
++---+ +---+ 
+| A | | B | 
++---+ +---+ 
+  |     |   
+  | x   |   
+  |<----|   
+  |     |

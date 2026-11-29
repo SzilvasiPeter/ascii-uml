@@ -1,0 +1,22 @@
+---
+source: tests/diagrams.rs
+expression: "render(\"architecture\", &input)"
+input_file: tests/cases/architecture/shared-target-cross-group-links.txt
+---
++ G1 -----------------------+
+|                           |
+| +---+     +---+     +---+ |
+| | A |     | B |     | C | |
+| +---+     +---+     +---+ |
+|   |                   |   |
++---+-------------------+---+
+    +---------+         |
+              +---------+
+              |
++ G2 ---------+-------------+
+|             v             |
+| +---+     +---+           |
+| | D |     | E |           |
+| +---+     +---+           |
+|                           |
++---------------------------+

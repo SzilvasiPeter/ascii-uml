@@ -1,0 +1,12 @@
+---
+source: tests/diagrams.rs
+expression: "render(\"sequence\", &input)"
+input_file: tests/cases/sequence/plain-dotted-line.txt
+---
++---+ +---+ 
+| A | | B | 
++---+ +---+ 
+  |     |   
+  | x   |   
+  |.....|   
+  |     |

@@ -1,0 +1,20 @@
+---
+source: tests/diagrams.rs
+expression: "render(\"architecture\", &input)"
+input_file: tests/cases/architecture/cross-group-down-link.txt
+---
++ G1 ---+
+|       |
+| +---+ |
+| | A | |
+| +---+ |
+|   |   |
++---+---+
+    |
++ G2 ---+
+|   v   |
+| +---+ |
+| | B | |
+| +---+ |
+|       |
++-------+

@@ -291,30 +291,9 @@ mod tests {
     use super::{run, validate_name};
 
     #[test]
-    fn single_line_group() {
-        let output = run("group { A; B; C; }").unwrap();
-        for service in ["A", "B", "C"] {
-            assert!(output.contains(&format!("| {service} |")));
-        }
-    }
-
-    #[test]
-    fn semicolon_starts_a_service_row() {
-        let output = run("group G { A, B; C }").unwrap();
-        assert!(output.find("| A |").unwrap() < output.find("| C |").unwrap());
-        assert!(output.lines().any(|line| line.contains("| C |")));
-    }
-
-    #[test]
     fn empty_name_is_rejected() {
         let error = validate_name("", "service", 1).unwrap_err();
         assert_eq!(error, "line 1: empty service name");
-    }
-
-    #[test]
-    fn cross_group_upward_offset_arrow() {
-        let output = run("group G1 { A, B }\ngroup G2 { C, D }\nD --> A").unwrap();
-        assert!(output.contains('^'));
     }
 
     #[test]

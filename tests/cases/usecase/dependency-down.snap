@@ -1,0 +1,14 @@
+---
+source: tests/diagrams.rs
+expression: "render(\"usecase\", &input)"
+input_file: tests/cases/usecase/dependency-down.txt
+---
++ S ------------+
+|               |
+| ( A )         |
+|   :           |
+|   : include   |
+|   v           |
+| ( B )         |
+|               |
++---------------+

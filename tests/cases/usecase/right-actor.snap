@@ -1,0 +1,14 @@
+---
+source: tests/diagrams.rs
+expression: "render(\"usecase\", &input)"
+input_file: tests/cases/usecase/right-actor.txt
+---
+         + S ----+
+  o      |       |    o
+ /|\---+-+-( A ) | +-/|\
+ / \   | |       | | / \
+Person | |       | |  R
+       | |       | |
+       +-+-( B )-+-+
+         |       |
+         +-------+

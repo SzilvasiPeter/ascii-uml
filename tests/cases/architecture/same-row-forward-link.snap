@@ -1,0 +1,12 @@
+---
+source: tests/diagrams.rs
+expression: "render(\"architecture\", &input)"
+input_file: tests/cases/architecture/same-row-forward-link.txt
+---
++ G --------------+
+|                 |
+| +---+     +---+ |
+| | A |---->| B | |
+| +---+     +---+ |
+|                 |
++-----------------+

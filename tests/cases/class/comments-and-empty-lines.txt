@@ -1,0 +1,5 @@
+# leading comment
+
+layout { A, B, }
+# relation follows
+A --> B

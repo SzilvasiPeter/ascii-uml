@@ -1,0 +1,16 @@
+---
+source: tests/diagrams.rs
+expression: "render(\"architecture\", &input)"
+input_file: tests/cases/architecture/same-group-down-link.txt
+---
++ G ----+
+|       |
+| +---+ |
+| | A | |
+| +-+-+ |
+|   |   |
+| +-v-+ |
+| | B | |
+| +---+ |
+|       |
++-------+

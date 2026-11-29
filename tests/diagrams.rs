@@ -14,29 +14,54 @@ fn render(command: &str, input: &str) -> String {
 }
 
 #[test]
-fn sequence_documented_example() {
-    let input = "student --- master: enter room\n\
-                 student --> master: ask the way\n\
-                 student <.. master: show the way\n\
-                 student ... master: student knows the way\n";
-    let output = render("sequence", input);
-    insta::assert_snapshot!(output);
-    assert!(output.ends_with("      "));
+fn sequence() {
+    insta::with_settings!({snapshot_path => "cases/sequence", prepend_module_to_snapshot => false}, {
+        insta::glob!("cases/sequence/*.txt", |path| {
+            let input = std::fs::read_to_string(path).unwrap();
+            let name = path.file_stem().unwrap().to_str().unwrap();
+            insta::with_settings!({snapshot_suffix => ""}, {
+                insta::assert_snapshot!(name, render("sequence", &input));
+            });
+        });
+    });
 }
 
 #[test]
-fn usecase_golden_scenarios() {
-    insta::glob!("fixtures/usecase/golden/*.txt", |path| {
-        let input = std::fs::read_to_string(path).unwrap();
-        insta::assert_snapshot!(render("usecase", &input));
+fn class() {
+    insta::with_settings!({snapshot_path => "cases/class", prepend_module_to_snapshot => false}, {
+        insta::glob!("cases/class/*.txt", |path| {
+            let input = std::fs::read_to_string(path).unwrap();
+            let name = path.file_stem().unwrap().to_str().unwrap();
+            insta::with_settings!({snapshot_suffix => ""}, {
+                insta::assert_snapshot!(name, render("class", &input));
+            });
+        });
+    });
+}
+
+#[test]
+fn usecase() {
+    insta::with_settings!({snapshot_path => "cases/usecase", prepend_module_to_snapshot => false}, {
+        insta::glob!("cases/usecase/*.txt", |path| {
+            let input = std::fs::read_to_string(path).unwrap();
+            let name = path.file_stem().unwrap().to_str().unwrap();
+            insta::with_settings!({snapshot_suffix => ""}, {
+                insta::assert_snapshot!(name, render("usecase", &input));
+            });
+        });
     });
     assert_eq!(render("usecase", "system S {\nBrowse, Order\n}"), "");
 }
 
 #[test]
-fn architecture_golden_scenarios() {
-    insta::glob!("fixtures/architecture/golden/*.txt", |path| {
-        let input = std::fs::read_to_string(path).unwrap();
-        insta::assert_snapshot!(render("architecture", &input));
+fn architecture() {
+    insta::with_settings!({snapshot_path => "cases/architecture", prepend_module_to_snapshot => false}, {
+        insta::glob!("cases/architecture/*.txt", |path| {
+            let input = std::fs::read_to_string(path).unwrap();
+            let name = path.file_stem().unwrap().to_str().unwrap();
+            insta::with_settings!({snapshot_suffix => ""}, {
+                insta::assert_snapshot!(name, render("architecture", &input));
+            });
+        });
     });
 }

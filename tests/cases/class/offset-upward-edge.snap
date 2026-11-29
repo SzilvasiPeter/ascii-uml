@@ -1,0 +1,14 @@
+---
+source: tests/diagrams.rs
+expression: "render(\"class\", &input)"
+input_file: tests/cases/class/offset-upward-edge.txt
+---
++---+     +---+
+| X |     | A |
++---+     +---+
+            ^
+  +---------+
+  |
++---+
+| B |
++---+
