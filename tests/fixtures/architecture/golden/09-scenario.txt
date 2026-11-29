@@ -1,0 +1,7 @@
+group G1 {
+A
+}
+group G2 {
+B
+}
+A --> B

@@ -1,0 +1,9 @@
+system S {
+A
+B
+}
+actor Person
+actor(right) R
+Person --> A
+Person --> B
+B --> R

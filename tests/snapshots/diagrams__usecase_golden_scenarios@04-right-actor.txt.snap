@@ -1,0 +1,14 @@
+---
+source: tests/diagrams.rs
+expression: "diagrams::usecase::run(&input).unwrap()"
+input_file: tests/fixtures/usecase/golden/04-right-actor.txt
+---
+         + S ----+
+  o      |       |    o
+ /|\---+-+-( A ) | +-/|\
+ / \   | |       | | / \
+Person | |       | |  R
+       | |       | |
+       +-+-( B )-+-+
+         |       |
+         +-------+

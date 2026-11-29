@@ -1,0 +1,8 @@
+# comment
+system My.System {
+  # inside
+  Use-Case One
+}
+# between
+actor(right) The User
+The User --> Use-Case One

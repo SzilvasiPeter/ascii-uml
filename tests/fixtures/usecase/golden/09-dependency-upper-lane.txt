@@ -1,0 +1,6 @@
+system S {
+A
+B
+C
+}
+C ..> A: extend

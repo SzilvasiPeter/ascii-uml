@@ -37,7 +37,6 @@ struct Diagram {
 #[derive(Debug, Clone, Copy)]
 struct Coord {
     row: usize,
-    col: usize,
     x: usize,
     width: usize,
 }
@@ -112,8 +111,8 @@ impl Diagram {
         for (row_index, row) in self.rows.iter().enumerate() {
             let widths: Vec<_> = row.iter().map(|n| Block::boxed(n.as_str()).width()).collect();
             let mut x = 0;
-            for (column_index, (name, &width)) in row.iter().zip(&widths).enumerate() {
-                let position = Coord { row: row_index, col: column_index, x, width };
+            for (name, &width) in row.iter().zip(&widths) {
+                let position = Coord { row: row_index, x, width };
                 positions.insert(name.as_str(), position);
                 x += width + GAP;
             }
@@ -135,10 +134,9 @@ impl Diagram {
         let mut lines = Vec::new();
         for row_index in 0..self.rows.len() {
             let mut band = canvas(canvas_width, 3);
-            for (column_index, name) in self.rows[row_index].iter().enumerate() {
+            for name in &self.rows[row_index] {
                 let position = positions[name.as_str()];
                 Block::boxed(name.as_str()).draw_on(&mut band, position.x, 0);
-                debug_assert_eq!(position.col, column_index);
             }
             for relation in &same_row_relations[row_index] {
                 draw_same_row(&mut band, relation, &positions);
@@ -192,10 +190,10 @@ fn parse_relation(line_number: usize, line: &str) -> Result<Relation, String> {
 fn draw_same_row(band: &mut [Vec<char>], relation: &Relation, coords: &HashMap<&str, Coord>) {
     let source = coords[relation.source.as_str()];
     let target = coords[relation.target.as_str()];
-    let (left, right) = if source.col < target.col { (source, target) } else { (target, source) };
+    let (left, right) = if source.x < target.x { (source, target) } else { (target, source) };
     let (start, end) = (left.x + left.width, right.x);
     let (_, horizontal) = relation.kind.line_chars();
-    let ltr = source.col < target.col;
+    let ltr = source.x < target.x;
     let (from, to, head) = match (relation.kind, ltr) {
         (Kind::Composition, true) => (end - 1, start, "*"),
         (Kind::Composition, false) => (start, end - 1, "*"),

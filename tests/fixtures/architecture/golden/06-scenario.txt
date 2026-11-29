@@ -1,0 +1,4 @@
+group G {
+A; B
+}
+A --> B

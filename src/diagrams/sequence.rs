@@ -4,36 +4,21 @@ use super::parse_document;
 super::run!(Diagram);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Line {
-    Solid,
-    Dotted,
-}
-
-impl Line {
-    const fn fill(self) -> char {
-        match self {
-            Self::Solid => '-',
-            Self::Dotted => '.',
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Arrow {
-    Head(Line),
-    Plain(Line),
+    Head(char),
+    Plain(char),
 }
 
 impl Arrow {
     // Finds overlapping arrow tokens so ambiguous links can be rejected.
     fn splits(link: &str) -> impl Iterator<Item = (&str, (Self, bool), &str)> {
         let ops = [
-            ("-->", (Self::Head(Line::Solid), false)),
-            ("<--", (Self::Head(Line::Solid), true)),
-            ("---", (Self::Plain(Line::Solid), false)),
-            ("...", (Self::Plain(Line::Dotted), false)),
-            ("..>", (Self::Head(Line::Dotted), false)),
-            ("<..", (Self::Head(Line::Dotted), true)),
+            ("-->", (Self::Head('-'), false)),
+            ("<--", (Self::Head('-'), true)),
+            ("---", (Self::Plain('-'), false)),
+            ("...", (Self::Plain('.'), false)),
+            ("..>", (Self::Head('.'), false)),
+            ("<..", (Self::Head('.'), true)),
         ];
         link.char_indices().filter_map(move |(idx, _)| {
             ops.iter()
@@ -154,8 +139,10 @@ impl Diagram {
 //   |---->|
 fn draw_connection(row: &mut [char], from: usize, to: usize, kind: Arrow) {
     let (left, right) = (from.min(to), from.max(to));
-    let (Arrow::Head(line) | Arrow::Plain(line)) = kind;
-    row[left + 1..right].fill(line.fill());
+    let fill = match kind {
+        Arrow::Head(ch) | Arrow::Plain(ch) => ch,
+    };
+    row[left + 1..right].fill(fill);
     if matches!(kind, Arrow::Head(_)) {
         let (idx, ch) = if from < to { (right - 1, '>') } else { (left + 1, '<') };
         row[idx] = ch;
@@ -184,12 +171,12 @@ mod tests {
         assert_eq!(
             messages,
             [
-                (0, 1, Arrow::Head(Line::Solid), "solid right"),
-                (0, 1, Arrow::Head(Line::Solid), "solid left"),
-                (0, 1, Arrow::Head(Line::Dotted), "dotted right"),
-                (2, 1, Arrow::Head(Line::Dotted), "dotted left"),
-                (0, 1, Arrow::Plain(Line::Solid), "solid"),
-                (1, 2, Arrow::Plain(Line::Dotted), "dotted"),
+                (0, 1, Arrow::Head('-'), "solid right"),
+                (0, 1, Arrow::Head('-'), "solid left"),
+                (0, 1, Arrow::Head('.'), "dotted right"),
+                (2, 1, Arrow::Head('.'), "dotted left"),
+                (0, 1, Arrow::Plain('-'), "solid"),
+                (1, 2, Arrow::Plain('.'), "dotted"),
             ]
         );
     }
@@ -227,33 +214,6 @@ mod tests {
     }
 
     #[test]
-    fn renders_the_documented_example_exactly() {
-        let input = "student --- master: enter room\n\
-                     student --> master: ask the way\n\
-                     student <.. master: show the way\n\
-                     student ... master: student knows the way\n";
-        let expected = concat!(
-            "+---------+             +---------+ \n",
-            "| student |             | master  | \n",
-            "+---------+             +---------+ \n",
-            "     |                       |      \n",
-            "     | enter room            |      \n",
-            "     |-----------------------|      \n",
-            "     |                       |      \n",
-            "     | ask the way           |      \n",
-            "     |---------------------->|      \n",
-            "     |                       |      \n",
-            "     | show the way          |      \n",
-            "     |<......................|      \n",
-            "     |                       |      \n",
-            "     | student knows the way |      \n",
-            "     |.......................|      \n",
-            "     |                       |      ",
-        );
-        assert_eq!(Diagram::parse(input).unwrap().render(), expected);
-    }
-
-    #[test]
     fn widens_only_columns_that_need_more_room() {
         let output = Diagram::parse("aa --> bb: a\nc1 --> c2: aaaaaaa\n").unwrap().render();
         let top = output.lines().next().unwrap();
@@ -267,7 +227,7 @@ mod tests {
         assert_eq!(diagram.actors, ["café", "世界"]);
         let message = &diagram.events[0];
         assert_eq!((message.from, message.to), (0, 1));
-        assert_eq!(message.arrow, Arrow::Head(Line::Solid));
+        assert_eq!(message.arrow, Arrow::Head('-'));
         assert_eq!(message.message, "🙂");
     }
 

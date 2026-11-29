@@ -283,92 +283,6 @@ impl Diagram {
 mod tests {
     use super::{parse_relation, run, validate_name};
 
-    fn render(input: &str) -> String {
-        run(input).unwrap()
-    }
-
-    #[test]
-    fn renders_diagrams() {
-        let input = "\
-system Online Shop {
-  Browse catalog
-  Place order
-  Pay
-}
-
-actor Customer
-actor(right) Payment Gateway
-
-Customer --> Browse catalog
-Customer --> Place order
-Browse catalog ..> Pay: include
-Place order ..> Pay: extend
-Payment Gateway --> Pay
-";
-        let expected = concat!(
-            "           + Online Shop ---------+\n",
-            "   o       |                      |          o\n",
-            "  /|\\----+-+-( Browse catalog )   | +-------/|\\\n",
-            "  / \\    | |   :                  | |       / \\\n",
-            "Customer | |   : include........+ | | Payment Gateway\n",
-            "         | |                    : | |\n",
-            "         +-+-( Place order )    : | |\n",
-            "           |   :                : | |\n",
-            "           |   : extend         : | |\n",
-            "           |   v................+ | |\n",
-            "           | ( Pay )--------------+-+\n",
-            "           |                      |\n",
-            "           +----------------------+",
-        );
-        assert_eq!(render(input), expected);
-        assert!(render("system {\nBrowse\n}").contains("( Browse )"));
-        assert!(run("system S {\nBrowse, Order\n}").is_err());
-        let output = render(
-            "system S {\n  A\n}\nactor Default\nactor(left) Left Actor\nactor(right) Right Actor\nactor Unused\nDefault --> A\nLeft Actor --> A\nRight Actor --> A\n",
-        );
-        let lines: Vec<_> = output.lines().collect();
-        assert!(lines[4].starts_with("Default") && lines[4].ends_with("Right Actor"));
-        assert!(lines[9].starts_with("Left Actor") && lines[14].starts_with("Unused"));
-        assert!(lines[2].contains('+') && lines[7].contains('+'));
-        let output = render(
-            "system S {\n  A\n  B\n}\nactor Person\nactor(right) R\nPerson --> A\nPerson --> B\nB --> R\n",
-        );
-        assert!(output.lines().any(|line| line.contains("Person | |")));
-        assert!(output.contains("( A )") && output.contains("( B )-"));
-        let ports = render("system S {\nA\n}\nactor L\nactor(right) R\nL --> A\nR --> A\n");
-        assert!(ports.lines().nth(2).unwrap().contains("-( A )-"));
-        let down: Vec<_> =
-            render("system S {\nA\nB\n}\nA ..> B: include\n").lines().map(str::to_owned).collect();
-        assert!(down[3].contains(':') && down[4].contains(": include"));
-        assert!(down[5].contains('v'));
-        let up: Vec<_> =
-            render("system S {\nA\nB\n}\nB ..> A: extend\n").lines().map(str::to_owned).collect();
-        assert!(up[5].contains(':') && up[4].contains(": extend"));
-        assert!(up[3].contains('^'));
-        let lane = render("system S {\nA\nB\nC\n}\nA ..> C: include\n");
-        assert!(lane.lines().any(|line| line.contains("include") && line.contains('+')));
-        assert!(lane.lines().any(|line| line.contains('v') && line.contains('+')));
-        let uplane = render("system S {\nA\nB\nC\n}\nC ..> A: extend\n");
-        assert!(uplane.lines().any(|line| line.contains('^') && line.contains('+')));
-        assert!(uplane.lines().any(|line| line.contains("extend") && line.contains('+')));
-        let input = "\
-# comment
-system My.System {
-  # inside
-  Use-Case One
-}
-# between
-actor(right) The User
-The User --> Use-Case One
-";
-        let output = render(input);
-        assert!(
-            output.contains("My.System")
-                && output.contains("( Use-Case One )")
-                && output.contains("The User")
-        );
-    }
-
     #[test]
     fn rejects_parser_and_validation_errors() {
         assert_eq!(validate_name("").unwrap_err(), "name must not be empty");
@@ -426,5 +340,13 @@ The User --> Use-Case One
             let error = run(input).unwrap_err();
             assert!(error.contains(expected), "expected {expected:?} for {input:?}, got {error:?}");
         }
+    }
+
+    #[test]
+    fn rejects_unknown_actor_side() {
+        assert_eq!(
+            run("system S { A }\nactor(center) User").unwrap_err(),
+            "line 2: malformed actor line"
+        );
     }
 }

@@ -1,0 +1,10 @@
+system S {
+A
+}
+actor Default
+actor(left) Left Actor
+actor(right) Right Actor
+actor Unused
+Default --> A
+Left Actor --> A
+Right Actor --> A

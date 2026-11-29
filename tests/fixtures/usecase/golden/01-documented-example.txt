@@ -1,0 +1,14 @@
+system Online Shop {
+  Browse catalog
+  Place order
+  Pay
+}
+
+actor Customer
+actor(right) Payment Gateway
+
+Customer --> Browse catalog
+Customer --> Place order
+Browse catalog ..> Pay: include
+Place order ..> Pay: extend
+Payment Gateway --> Pay

@@ -38,13 +38,11 @@ pub struct Document {
 }
 
 pub fn single_block<'a>(document: &'a Document, kind: &str) -> Result<&'a Block, String> {
-    let [block] = document.blocks.as_slice() else {
-        return Err(format!(
-            "{} {kind} block",
-            if document.blocks.is_empty() { "missing" } else { "duplicate" }
-        ));
-    };
-    Ok(block)
+    match document.blocks.as_slice() {
+        [block] => Ok(block),
+        [] => Err(format!("missing {kind} block")),
+        _ => Err(format!("duplicate {kind} block")),
+    }
 }
 
 pub fn parse_document(input: &str, expected: &str) -> Result<Document, String> {

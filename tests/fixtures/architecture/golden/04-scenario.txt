@@ -1,0 +1,8 @@
+# comment
+
+group G {
+# ignored
+A, B
+}
+
+A --> B

@@ -1,0 +1,7 @@
+system S {
+A
+}
+actor L
+actor(right) R
+L --> A
+R --> A

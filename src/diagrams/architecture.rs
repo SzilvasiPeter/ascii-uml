@@ -68,16 +68,21 @@ impl Diagram {
             return Err("no groups".to_owned());
         }
 
-        let mut seen = HashMap::new();
+        let mut seen = HashSet::new();
         let mut positions = HashMap::new();
         for (group_index, group) in groups.iter().enumerate() {
-            if !group.name.is_empty() {
-                insert_name(&mut seen, &group.name, group.line)?;
+            if !group.name.is_empty() && !seen.insert(group.name.clone()) {
+                return Err(format!("line {}: duplicate name", group.line));
             }
             for (row_index, row) in group.rows.iter().enumerate() {
                 for (service_index, (name, line)) in row.iter().enumerate() {
-                    insert_name(&mut seen, name, *line)?;
-                    positions.insert(name.clone(), (group_index, row_index, service_index));
+                    if !seen.insert(name.clone()) {
+                        return Err(format!("line {line}: duplicate name"));
+                    }
+                    positions.insert(
+                        name.clone(),
+                        Pos { group: group_index, row: row_index, service: service_index },
+                    );
                 }
             }
         }
@@ -86,8 +91,10 @@ impl Diagram {
         let mut pairs = HashSet::new();
         for (line, text) in document.statements {
             let (from, to) = parse_connection(&text, line)?;
-            let from_pos = resolve(&positions, &from, line)?;
-            let to_pos = resolve(&positions, &to, line)?;
+            let from_pos =
+                *positions.get(&from).ok_or_else(|| format!("line {line}: unknown service"))?;
+            let to_pos =
+                *positions.get(&to).ok_or_else(|| format!("line {line}: unknown service"))?;
             if from_pos == to_pos {
                 return Err(format!("line {line}: cannot connect to itself"));
             }
@@ -167,13 +174,6 @@ fn validate_name(name: &str, kind: &str, line: usize) -> Result<(), String> {
         .map_err(|e| format!("line {line}: {e}"))
 }
 
-fn insert_name(seen: &mut HashMap<String, usize>, name: &str, line: usize) -> Result<(), String> {
-    if seen.insert(name.to_owned(), line).is_some() {
-        return Err(format!("line {line}: duplicate name"));
-    }
-    Ok(())
-}
-
 fn parse_connection(text: &str, line: usize) -> Result<(String, String), String> {
     if text.matches("-->").count() != 1 {
         return Err(format!("line {line}: expected exactly one '-->'"));
@@ -184,17 +184,6 @@ fn parse_connection(text: &str, line: usize) -> Result<(String, String), String>
         return Err(format!("line {line}: empty connection side"));
     }
     Ok((from.to_owned(), to.to_owned()))
-}
-
-fn resolve(
-    positions: &HashMap<String, (usize, usize, usize)>,
-    name: &str,
-    line: usize,
-) -> Result<Pos, String> {
-    positions
-        .get(name)
-        .map(|&(group, row, service)| Pos { group, row, service })
-        .ok_or_else(|| format!("line {line}: unknown service"))
 }
 
 fn validate_adjacency(from: Pos, to: Pos, line: usize) -> Result<(), String> {
@@ -323,6 +312,12 @@ mod tests {
     }
 
     #[test]
+    fn cross_group_upward_offset_arrow() {
+        let output = run("group G1 { A, B }\ngroup G2 { C, D }\nD --> A").unwrap();
+        assert!(output.contains('^'));
+    }
+
+    #[test]
     fn error_cases() {
         let cases = [
             ("", "no groups"),
@@ -371,206 +366,6 @@ mod tests {
             assert!(
                 run(&format!("group {name} {{\nA\n}}")).unwrap_err().contains("invalid group name")
             );
-        }
-    }
-
-    #[test]
-    #[allow(clippy::too_many_lines)]
-    fn positive_cases() {
-        let cases = [
-            (
-                "group G {\nA\n}",
-                r"+ G ----+
-|       |
-| +---+ |
-| | A | |
-| +---+ |
-|       |
-+-------+",
-            ),
-            (
-                "group G {\nA, B\n}",
-                r"+ G --------------+
-|                 |
-| +---+     +---+ |
-| | A |     | B | |
-| +---+     +---+ |
-|                 |
-+-----------------+",
-            ),
-            (
-                "group G {\nA, B\n}\nA --> B",
-                r"+ G --------------+
-|                 |
-| +---+     +---+ |
-| | A |---->| B | |
-| +---+     +---+ |
-|                 |
-+-----------------+",
-            ),
-            (
-                "# comment\n\ngroup G {\n# ignored\nA, B\n}\n\nA --> B\n",
-                r"+ G --------------+
-|                 |
-| +---+     +---+ |
-| | A |---->| B | |
-| +---+     +---+ |
-|                 |
-+-----------------+",
-            ),
-            (
-                "group G {\nA, B\n}\nB --> A",
-                r"+ G --------------+
-|                 |
-| +---+     +---+ |
-| | A |<----| B | |
-| +---+     +---+ |
-|                 |
-+-----------------+",
-            ),
-            (
-                "group G {\nA; B\n}\nA --> B",
-                r"+ G ----+
-|       |
-| +---+ |
-| | A | |
-| +-+-+ |
-|   |   |
-| +-v-+ |
-| | B | |
-| +---+ |
-|       |
-+-------+",
-            ),
-            (
-                "group G {\nA; B\n}\nB --> A",
-                r"+ G ----+
-|       |
-| +-^-+ |
-| | | | |
-| +-+-+ |
-|   |   |
-| +-+-+ |
-| | | | |
-| +-+-+ |
-|       |
-+-------+",
-            ),
-            (
-                "group G1 {\nA\n}\ngroup G2 {\nB\n}",
-                r"+ G1 ---+
-|       |
-| +---+ |
-| | A | |
-| +---+ |
-|       |
-+-------+
-
-+ G2 ---+
-|       |
-| +---+ |
-| | B | |
-| +---+ |
-|       |
-+-------+",
-            ),
-            (
-                "group G1 {\nA\n}\ngroup G2 {\nB\n}\nA --> B",
-                r"+ G1 ---+
-|       |
-| +---+ |
-| | A | |
-| +---+ |
-|   |   |
-+---+---+
-    |
-+ G2 ---+
-|   v   |
-| +---+ |
-| | B | |
-| +---+ |
-|       |
-+-------+",
-            ),
-            (
-                "group G1 {\nA\n}\ngroup G2 {\nB\n}\nB --> A",
-                r"+ G1 ---+
-|       |
-| +---+ |
-| | A | |
-| +---+ |
-|   ^   |
-+---+---+
-    |
-+ G2 ---+
-|   |   |
-| +---+ |
-| | B | |
-| +---+ |
-|       |
-+-------+",
-            ),
-            (
-                "group G1 {\nA, B\n}\ngroup G2 {\nC, D\n}",
-                r"+ G1 -------------+
-|                 |
-| +---+     +---+ |
-| | A |     | B | |
-| +---+     +---+ |
-|                 |
-+-----------------+
-
-+ G2 -------------+
-|                 |
-| +---+     +---+ |
-| | C |     | D | |
-| +---+     +---+ |
-|                 |
-+-----------------+",
-            ),
-            (
-                "group G1 {\nA, B\n}\ngroup G2 {\nC, D\n}\nA --> B\nB --> C",
-                r"+ G1 -------------+
-|                 |
-| +---+     +---+ |
-| | A |---->| B | |
-| +---+     +---+ |
-|             |   |
-+-------------+---+
-    +---------+
-    |
-+ G2 -------------+
-|   v             |
-| +---+     +---+ |
-| | C |     | D | |
-| +---+     +---+ |
-|                 |
-+-----------------+",
-            ),
-            (
-                "group G1 {\nA, B, C\n}\ngroup G2 {\nD, E\n}\nA --> E\nC --> E",
-                r"+ G1 -----------------------+
-|                           |
-| +---+     +---+     +---+ |
-| | A |     | B |     | C | |
-| +---+     +---+     +---+ |
-|   |                   |   |
-+---+-------------------+---+
-    +---------+         |
-              +---------+
-              |
-+ G2 ---------+-------------+
-|             v             |
-| +---+     +---+           |
-| | D |     | E |           |
-| +---+     +---+           |
-|                           |
-+---------------------------+",
-            ),
-        ];
-
-        for (input, expected) in cases {
-            assert_eq!(run(input).unwrap(), expected, "input: {input}");
         }
     }
 }

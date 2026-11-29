@@ -1,5 +1,3 @@
-use std::io::Read;
-
 use crate::diagrams::{architecture, class, sequence, usecase};
 
 /// Limit inputs to 4 KiB to bound memory use.
@@ -122,17 +120,14 @@ fn run_subcommand(command: &Subcommand, args: &[String]) -> Result<String, Error
 
 fn read_input(path: &str) -> Result<String, Error> {
     let err = |_| Error::Message("failed to read input file".into());
-    let mut file = std::fs::File::open(path).map_err(err)?;
-    let meta = file.metadata().map_err(err)?;
+    let meta = std::fs::metadata(path).map_err(err)?;
     if !meta.is_file() {
         return Err(Error::Message("input file is not a regular file".into()));
     } else if meta.len() > MAX_INPUT_BYTES {
         return Err(Error::Message("input file is too large".into()));
     }
 
-    let mut input = String::new();
-    file.read_to_string(&mut input).map_err(err)?;
-    Ok(input)
+    std::fs::read_to_string(path).map_err(err)
 }
 
 #[cfg(test)]

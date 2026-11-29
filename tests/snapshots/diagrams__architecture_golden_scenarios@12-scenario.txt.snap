@@ -1,0 +1,21 @@
+---
+source: tests/diagrams.rs
+expression: "diagrams::architecture::run(&input).unwrap()"
+input_file: tests/fixtures/architecture/golden/12-scenario.txt
+---
++ G1 -------------+
+|                 |
+| +---+     +---+ |
+| | A |---->| B | |
+| +---+     +---+ |
+|             |   |
++-------------+---+
+    +---------+
+    |
++ G2 -------------+
+|   v             |
+| +---+     +---+ |
+| | C |     | D | |
+| +---+     +---+ |
+|                 |
++-----------------+

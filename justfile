@@ -22,4 +22,7 @@ coverage:
 open:
     cargo llvm-cov --html --open
 
+snapshots:
+    cargo insta test --review
+
 all: check safety workflows coverage

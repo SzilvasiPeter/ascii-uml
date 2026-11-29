@@ -1,0 +1,18 @@
+---
+source: tests/diagrams.rs
+expression: "diagrams::usecase::run(&input).unwrap()"
+input_file: tests/fixtures/usecase/golden/09-dependency-upper-lane.txt
+---
++ S --------------+
+|                 |
+| ( A )           |
+|     ^.........+ |
+|               : |
+|               : |
+| ( B )         : |
+|               : |
+|     : extend..+ |
+|     :           |
+| ( C )           |
+|                 |
++-----------------+

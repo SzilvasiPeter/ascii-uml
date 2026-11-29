@@ -1,0 +1,20 @@
+---
+source: tests/diagrams.rs
+expression: output
+---
++---------+             +---------+ 
+| student |             | master  | 
++---------+             +---------+ 
+     |                       |      
+     | enter room            |      
+     |-----------------------|      
+     |                       |      
+     | ask the way           |      
+     |---------------------->|      
+     |                       |      
+     | show the way          |      
+     |<......................|      
+     |                       |      
+     | student knows the way |      
+     |.......................|      
+     |                       |
