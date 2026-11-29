@@ -399,7 +399,7 @@ The User --> Use-Case One
             ("system S {\nA\nB\n}\nactor X\nX --> A\nX --> A\n", "duplicate relation"),
             ("system S {\nA\nB\n}\nA ..> B: include\nA ..> B: extend\n", "duplicate dependency"),
             ("system S {\nA\n}\nactor X\nactor Y\nX --> Y\n", "two actors"),
-            ("system S {\nA\nB\n}\nA --> B\n", "two use cases"),
+            ("system S {\nA\nB\n}\nA --> B\n", "two usecase"),
             ("system S {\nA\n}\nactor X\nX ..> A: include\n", "involve an actor"),
             ("system S {\nA\n}\nA ..> A: include\n", "self relation"),
             ("system S {\nA\nB\n}\nA ..> B\n", "missing dependency label"),
