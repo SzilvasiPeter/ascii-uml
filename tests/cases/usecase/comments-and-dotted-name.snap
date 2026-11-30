@@ -5,6 +5,6 @@ input_file: tests/cases/usecase/comments-and-dotted-name.txt
 ---
 + My.System -------+
 |                  |      o
-| ( Use-Case One )-+-+---/|\
+| ( Use-Case One )-+-----/|\
 |                  |     / \
 +------------------+   The User

@@ -5,8 +5,7 @@ input_file: tests/cases/class/between-rows-generalization.txt
 ---
 +---+
 | A |
-+---+
-  A
++-^-+
   |
   |
 +---+

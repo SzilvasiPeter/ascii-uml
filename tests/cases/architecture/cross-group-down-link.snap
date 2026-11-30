@@ -11,9 +11,9 @@ input_file: tests/cases/architecture/cross-group-down-link.txt
 |   |   |
 +---+---+
     |
-+ G2 ---+
-|   v   |
-| +---+ |
++ G2|---+
+|   |   |
+| +-v-+ |
 | | B | |
 | +---+ |
 |       |

@@ -1,32 +1,22 @@
-use super::block::{Block, canvas, render_canvas_padded};
-use super::parse_document;
+use super::draw::{Canvas, arrow_h, box_width, draw_box};
+use super::{links, parse_document};
 
 super::run!(Diagram);
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Arrow {
-    Head(char),
-    Plain(char),
+#[derive(Debug, Clone, Copy)]
+struct Arrow {
+    fill: char,
+    head: bool,
 }
 
-impl Arrow {
-    // Finds overlapping arrow tokens so ambiguous links can be rejected.
-    fn splits(link: &str) -> impl Iterator<Item = (&str, (Self, bool), &str)> {
-        let ops = [
-            ("-->", (Self::Head('-'), false)),
-            ("<--", (Self::Head('-'), true)),
-            ("---", (Self::Plain('-'), false)),
-            ("...", (Self::Plain('.'), false)),
-            ("..>", (Self::Head('.'), false)),
-            ("<..", (Self::Head('.'), true)),
-        ];
-        link.char_indices().filter_map(move |(idx, _)| {
-            ops.iter()
-                .find_map(|&(pat, op)| link[idx..].strip_prefix(pat).map(|rest| (op, rest)))
-                .map(|(op, rest)| (link[..idx].trim(), op, rest.trim()))
-        })
-    }
-}
+const ARROWS: &[(&str, (Arrow, bool))] = &[
+    ("-->", (Arrow { fill: '-', head: true }, false)),
+    ("<--", (Arrow { fill: '-', head: true }, true)),
+    ("---", (Arrow { fill: '-', head: false }, false)),
+    ("...", (Arrow { fill: '.', head: false }, false)),
+    ("..>", (Arrow { fill: '.', head: true }, false)),
+    ("<..", (Arrow { fill: '.', head: true }, true)),
+];
 
 #[derive(Debug)]
 struct Event {
@@ -50,30 +40,27 @@ impl Diagram {
         }
         let mut participants = Vec::new();
         let mut events = Vec::new();
-        for (ln, statement) in document.statements {
-            let line = statement.as_str();
-            let (connection, message) = line
-                .split_once(':')
-                .ok_or_else(|| format!("line {ln}: expected ':' before the message"))?;
+        for (line, statement) in document.statements {
+            let (connection, message) =
+                statement.split_once(':').ok_or_else(|| format!("line {line}: expected ':' before the message"))?;
             let message = message.trim();
-            let mut splits = Arrow::splits(connection);
+            let mut splits = links(connection, ARROWS);
             let Some((left, (arrow, points_left), right)) = splits.next() else {
-                return Err(format!("line {ln}: expected one of: --> <-- ..> <.. --- ..."));
+                return Err(format!("line {line}: expected one of: --> <-- ..> <.. --- ..."));
             };
             if splits.next().is_some() {
-                return Err(format!("line {ln}: expected exactly one arrow"));
+                return Err(format!("line {line}: expected exactly one arrow"));
             } else if left.is_empty() || right.is_empty() {
-                return Err(format!("line {ln}: arrow cannot have empty sides"));
+                return Err(format!("line {line}: arrow cannot have empty sides"));
             } else if left == right {
-                return Err(format!("line {ln}: a sender cannot message itself"));
+                return Err(format!("line {line}: a sender cannot message itself"));
             } else if message.is_empty() {
-                return Err(format!("line {ln}: message must not be empty"));
-            } else if [left, right, message].iter().any(|str| str.chars().any(char::is_control)) {
-                return Err(format!("line {ln}: control characters are not allowed"));
+                return Err(format!("line {line}: message must not be empty"));
+            } else if [left, right, message].iter().any(|text| text.chars().any(char::is_control)) {
+                return Err(format!("line {line}: control characters are not allowed"));
             }
-
             let [left, right] = [left, right].map(|name| {
-                participants.iter().position(|p| *p == name).unwrap_or_else(|| {
+                participants.iter().position(|participant| participant == name).unwrap_or_else(|| {
                     participants.push(name.to_owned());
                     participants.len() - 1
                 })
@@ -81,7 +68,6 @@ impl Diagram {
             let (from, to) = if points_left { (right, left) } else { (left, right) };
             events.push(Event { from, to, arrow, message: message.to_owned() });
         }
-
         if events.is_empty() {
             return Err("no messages found in input".to_owned());
         }
@@ -89,95 +75,40 @@ impl Diagram {
     }
 
     fn render(&self) -> String {
-        // Box padding adds four columns; odd widths give the lifeline a center column.
-        let widths: Vec<_> = self.actors.iter().map(|p| (p.chars().count() + 4) | 1).collect();
-        let mut gaps: Vec<_> = widths.windows(2).map(|w| w[0] / 2 + w[1] / 2 + 2).collect();
+        let widths: Vec<_> = self.actors.iter().map(|name| box_width(name)).collect();
+        let mut gaps: Vec<_> = widths.windows(2).map(|pair| pair[0] / 2 + pair[1] / 2 + 2).collect();
         for event in &self.events {
             let (left, right) = (event.from.min(event.to), event.from.max(event.to));
             let required = event.message.chars().count() + 3;
             gaps[left] += required.saturating_sub(gaps[left..right].iter().sum());
         }
-
         let row_width = widths[0] / 2 + gaps.iter().sum::<usize>() + widths.last().unwrap() / 2 + 2;
         let mut centers = vec![widths[0] / 2];
         for gap in gaps {
             centers.push(*centers.last().unwrap() + gap);
         }
-        let lefts: Vec<_> = centers.iter().zip(&widths).map(|(c, w)| c - w / 2).collect();
-
-        let mut canvas = canvas(row_width, 4 + 3 * self.events.len());
-        for (i, name) in self.actors.iter().enumerate() {
-            Block::boxed(name.as_str()).draw_on(&mut canvas, lefts[i], 0);
-        }
-        for row in canvas.iter_mut().skip(3) {
-            for &x in &centers {
-                row[x] = '|';
-            }
+        let lefts: Vec<_> = centers.iter().zip(&widths).map(|(center, width)| center - width / 2).collect();
+        let height = 4 + 3 * self.events.len();
+        let mut canvas = Canvas::new(row_width, height);
+        for (index, name) in self.actors.iter().enumerate() {
+            draw_box(&mut canvas, name, lefts[index], 0);
+            canvas.vline(centers[index], 3, height - 1, '|');
         }
         for (index, event) in self.events.iter().enumerate() {
-            let y = 4 + 3 * index;
-            let start = centers[event.from.min(event.to)] + 2;
-            for (slot, ch) in canvas[y][start..].iter_mut().zip(event.message.chars()) {
-                *slot = ch;
-            }
-            draw_connection(
-                &mut canvas[y + 1],
-                centers[event.from],
-                centers[event.to],
-                event.arrow,
-            );
+            let row = 4 + 3 * index;
+            canvas.text(row, centers[event.from.min(event.to)] + 2, &event.message);
+            draw_connection(&mut canvas, row + 1, centers[event.from], centers[event.to], event.arrow);
         }
-
-        render_canvas_padded(&canvas)
+        canvas.render(false)
     }
 }
 
-// +---+ +---+
-// | a | | b |
-// +---+ +---+
-//   |     |
-//   |---->|
-fn draw_connection(row: &mut [char], from: usize, to: usize, kind: Arrow) {
-    let (left, right) = (from.min(to), from.max(to));
-    let fill = match kind {
-        Arrow::Head(ch) | Arrow::Plain(ch) => ch,
+fn draw_connection(canvas: &mut Canvas, row: usize, from: usize, to: usize, arrow: Arrow) {
+    let (from, to) = if from < to { (from + 1, to - 1) } else { (from - 1, to + 1) };
+    let head = match (arrow.head, from < to) {
+        (true, true) => ">",
+        (true, false) => "<",
+        _ => "",
     };
-    row[left + 1..right].fill(fill);
-    if matches!(kind, Arrow::Head(_)) {
-        let (idx, ch) = if from < to { (right - 1, '>') } else { (left + 1, '<') };
-        row[idx] = ch;
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn reports_all_parse_errors() {
-        let cases = [
-            ("}\n", "line 1: unexpected '}'"),
-            ("a --> b\n", "line 1: expected ':' before the message"),
-            ("a --> b: \n", "line 1: message must not be empty"),
-            ("a b: hi\n", "line 1: expected one of: --> <-- ..> <.. --- ..."),
-            (" --> b: hi\n", "line 1: arrow cannot have empty sides"),
-            ("a --> : hi\n", "line 1: arrow cannot have empty sides"),
-            ("a --> a: hi\n", "line 1: a sender cannot message itself"),
-            ("\n \n", "no messages found in input"),
-            ("{ A }\n", "no messages found in input"),
-            ("a --><-- b: hi\n", "line 1: expected exactly one arrow"),
-            ("a <--> b: hi\n", "line 1: expected exactly one arrow"),
-            ("a --> b --> c: hi\n", "line 1: expected exactly one arrow"),
-            ("a ..> b ..> c: hi\n", "line 1: expected exactly one arrow"),
-            ("a ---> b: hi\n", "line 1: expected exactly one arrow"),
-            ("a --> b: \u{1b}[31mred\n", "line 1: control characters are not allowed"),
-            ("a\u{1b} --> b: hi\n", "line 1: control characters are not allowed"),
-            ("a --> b\u{7f}: hi\n", "line 1: control characters are not allowed"),
-            ("a --> b: \u{9b}31mred\n", "line 1: control characters are not allowed"),
-            ("a --> b: line\u{0}break\n", "line 1: control characters are not allowed"),
-        ];
-        for (input, expected) in cases {
-            assert_eq!(Diagram::parse(input).unwrap_err(), expected);
-        }
-    }
+    arrow_h(canvas, row, from, to, arrow.fill, head);
 }

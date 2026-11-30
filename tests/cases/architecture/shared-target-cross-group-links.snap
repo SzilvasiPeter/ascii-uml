@@ -14,8 +14,8 @@ input_file: tests/cases/architecture/shared-target-cross-group-links.txt
               +---------+
               |
 + G2 ---------+-------------+
-|             v             |
-| +---+     +---+           |
+|             |             |
+| +---+     +-v-+           |
 | | D |     | E |           |
 | +---+     +---+           |
 |                           |

@@ -5,10 +5,9 @@ input_file: tests/cases/class/between-rows-composition.txt
 ---
 +---+
 | A |
-+---+
++-|-+
   |
   |
-  *
-+---+
++-*-+
 | B |
 +---+

@@ -37,8 +37,7 @@ jobs:
 
       - uses: taiki-e/install-action@9114bf4d891761788c546334fd37538eae1bf8b3 # v2.87.16
         with:
-          # TODO: Upgrade shuck-cli when ewhauser/shuck issue 1367 is fixed.
-          tool: cargo-machete, cargo-llvm-cov, cargo-audit, cargo-deny, just, shuck-cli@0.2.7, zizmor
+          tool: cargo-machete, cargo-llvm-cov, cargo-audit, cargo-deny, just, shuck-cli, zizmor
 
       - name: Install actionlint
         env:

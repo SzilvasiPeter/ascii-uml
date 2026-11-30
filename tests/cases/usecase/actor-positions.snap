@@ -5,7 +5,7 @@ input_file: tests/cases/usecase/actor-positions.txt
 ---
                  + S ----+
    o             |       |        o
-  /|\--------+-+-+-( A )-+-+-----/|\
+  /|\--------+---+-( A )-+-------/|\
   / \        |   |       |       / \
 Default      |   +-------+   Right Actor
              |

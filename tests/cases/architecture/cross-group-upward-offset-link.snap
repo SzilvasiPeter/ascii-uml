@@ -7,8 +7,8 @@ input_file: tests/cases/architecture/cross-group-upward-offset-link.txt
 |                 |
 | +---+           |
 | | A |           |
-| +---+           |
-|   ^             |
+| +-^-+           |
+|   |             |
 +---+-------------+
     +---------+
               |

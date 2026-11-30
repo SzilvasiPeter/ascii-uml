@@ -1,350 +1,68 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
+use std::collections::HashSet;
 
-use super::block::{
-    Block, arrow_h, arrow_v, draw_frame, draw_hline, draw_text, draw_vline, render_canvas,
-};
-use super::parse_document;
+use super::grid::{Edge, EdgeRules, Kind, Pos, Scene, validate_edges};
+use super::{parse_document, split_link, validate_name as base_validate};
 
-super::run!(Diagram);
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-struct Pos {
-    group: usize,
-    row: usize,
-    service: usize,
-}
-
-struct Link {
-    from: Pos,
-    to: Pos,
-}
-
-type Group = super::Block;
-
-struct Diagram {
-    groups: Vec<Group>,
-    links: Vec<Link>,
-}
-
-struct RenderLayout<'a> {
-    groups: &'a [Group],
-    links: &'a [Link],
-    columns: &'a [usize],
-    widths: &'a [usize],
-    centers: &'a [usize],
-    tops: &'a [usize],
-    heights: &'a [usize],
-}
-
-impl RenderLayout<'_> {
-    fn geometry(&self, name: &str, service: usize) -> (usize, usize) {
-        let width = Block::boxed(name).width();
-        (self.columns[service] + (self.widths[service] - width) / 2, width)
-    }
-}
-
-impl Diagram {
-    fn parse(input: &str) -> Result<Self, String> {
-        let document = parse_document(input, "group")?;
-        let mut groups = Vec::new();
-        for block in document.blocks {
-            if !block.name.is_empty() {
-                validate_name(&block.name, "group", block.line)?;
-            }
-            if block.rows.is_empty() {
-                return Err(format!("line {}: empty group", block.line));
-            }
-            for row in &block.rows {
-                for (service, line) in row {
-                    if service.contains("-->") {
-                        return Err(format!("line {line}: connections must be outside groups"));
-                    }
-                    validate_name(service, "service", *line)?;
-                }
-            }
-            groups.push(block);
-        }
-        if groups.is_empty() {
-            return Err("no groups".to_owned());
-        }
-
-        let mut seen = HashSet::new();
-        let mut positions = HashMap::new();
-        for (group_index, group) in groups.iter().enumerate() {
-            if !group.name.is_empty() && !seen.insert(group.name.clone()) {
-                return Err(format!("line {}: duplicate name", group.line));
-            }
-            for (row_index, row) in group.rows.iter().enumerate() {
-                for (service_index, (name, line)) in row.iter().enumerate() {
-                    if !seen.insert(name.clone()) {
-                        return Err(format!("line {line}: duplicate name"));
-                    }
-                    positions.insert(
-                        name.clone(),
-                        Pos { group: group_index, row: row_index, service: service_index },
-                    );
-                }
-            }
-        }
-
-        let mut links = Vec::new();
-        let mut pairs = HashSet::new();
-        for (line, text) in document.statements {
-            let (from, to) = parse_connection(&text, line)?;
-            let from_pos =
-                *positions.get(&from).ok_or_else(|| format!("line {line}: unknown service"))?;
-            let to_pos =
-                *positions.get(&to).ok_or_else(|| format!("line {line}: unknown service"))?;
-            if from_pos == to_pos {
-                return Err(format!("line {line}: cannot connect to itself"));
-            }
-            let pair = if from <= to { (from, to) } else { (to, from) };
-            if !pairs.insert(pair.clone()) {
-                return Err(format!(
-                    "line {line}: duplicate connection between '{}' and '{}'",
-                    pair.0.escape_debug(),
-                    pair.1.escape_debug()
-                ));
-            }
-            validate_adjacency(from_pos, to_pos, line)?;
-            links.push(Link { from: from_pos, to: to_pos });
-        }
-
-        Ok(Self { groups, links })
-    }
-
-    fn render(&self) -> String {
-        let group_count = self.groups.len();
-        let column_count =
-            self.groups.iter().flat_map(|group| &group.rows).map(Vec::len).max().unwrap_or(0);
-        let mut widths = vec![0; column_count];
-        for group in &self.groups {
-            for row in &group.rows {
-                for (index, (name, _)) in row.iter().enumerate() {
-                    widths[index] = widths[index].max(Block::boxed(name.as_str()).width());
-                }
-            }
-        }
-        let mut columns = vec![2];
-        for index in 1..column_count {
-            columns.push(columns[index - 1] + widths[index - 1] + 5);
-        }
-        let centers: Vec<usize> = columns.iter().zip(&widths).map(|(&x, &w)| x + w / 2).collect();
-        let content_width = widths.iter().sum::<usize>() + 5 * column_count.saturating_sub(1);
-        let name_width =
-            self.groups.iter().map(|group| group.name.chars().count()).max().unwrap_or(0);
-        let width = (content_width + 4).max(name_width + 5);
-
-        let mut gap_counts = vec![0; group_count.saturating_sub(1)];
-        for link in &self.links {
-            if link.from.group != link.to.group && link.from.service != link.to.service {
-                gap_counts[link.from.group.min(link.to.group)] += 1;
-            }
-        }
-        let mut tops = vec![0; group_count];
-        let heights: Vec<_> = self.groups.iter().map(|group| 4 * group.rows.len() + 3).collect();
-        for index in 0..group_count.saturating_sub(1) {
-            tops[index + 1] = tops[index] + heights[index] + 1 + gap_counts[index];
-        }
-        let height = tops.last().unwrap() + heights[group_count - 1];
-        let mut grid = vec![vec![' '; width]; height];
-        let layout = RenderLayout {
-            groups: &self.groups,
-            links: &self.links,
-            columns: &columns,
-            widths: &widths,
-            centers: &centers,
-            tops: &tops,
-            heights: &heights,
-        };
-        draw_borders(&mut grid, &layout);
-        draw_boxes(&mut grid, &layout);
-        draw_same_group(&mut grid, &layout);
-        draw_cross_group(&mut grid, &layout);
-        draw_titles(&mut grid, &layout);
-        render_canvas(&grid)
-    }
+pub fn run(input: &str) -> Result<String, String> {
+    parse(input).map(|scene| scene.render())
 }
 
 fn validate_name(name: &str, kind: &str, line: usize) -> Result<(), String> {
     if name.is_empty() {
         return Err(format!("line {line}: empty {kind} name"));
     }
-    super::validate_name(name, &format!("{kind} "), &['{', '}', ';', ',', '#', '|', '<', '>'])
-        .map_err(|e| format!("line {line}: {e}"))
+    base_validate(name, &format!("{kind} "), &['{', '}', ';', ',', '#', '|', '<', '>'])
+        .map_err(|error| format!("line {line}: {error}"))
 }
 
 fn parse_connection(text: &str, line: usize) -> Result<(String, String), String> {
     if text.matches("-->").count() != 1 {
         return Err(format!("line {line}: expected exactly one '-->'"));
     }
-    let (from, to) = text.split_once("-->").unwrap();
-    let (from, to) = (from.trim(), to.trim());
+    let (from, to, ()) = split_link(text, &[("-->", ())]).unwrap();
     if from.is_empty() || to.is_empty() {
         return Err(format!("line {line}: empty connection side"));
     }
     Ok((from.to_owned(), to.to_owned()))
 }
 
-fn validate_adjacency(from: Pos, to: Pos, line: usize) -> Result<(), String> {
-    if from.group == to.group {
-        if from.row.abs_diff(to.row) + from.service.abs_diff(to.service) != 1 {
-            return Err(format!("line {line}: not adjacent in group"));
+fn parse(input: &str) -> Result<Scene, String> {
+    let document = parse_document(input, "group")?;
+    let groups = document.blocks;
+    if groups.is_empty() {
+        return Err("no groups".into());
+    }
+    let mut seen = HashSet::new();
+    let mut coords = HashMap::new();
+    for (group_index, group) in groups.iter().enumerate() {
+        if !group.name.is_empty() {
+            validate_name(&group.name, "group", group.line)?;
+            if !seen.insert(group.name.clone()) {
+                return Err(format!("line {}: duplicate name", group.line));
+            }
         }
-    } else if from.group.abs_diff(to.group) != 1 {
-        return Err(format!("line {line}: groups not adjacent"));
-    }
-    Ok(())
-}
-
-fn draw_borders(grid: &mut [Vec<char>], layout: &RenderLayout<'_>) {
-    let right = grid[0].len() - 1;
-    for ((group, &top), &height) in layout.groups.iter().zip(layout.tops).zip(layout.heights) {
-        draw_frame(grid, (0, top, right, top + height - 1), &group.name);
-    }
-}
-
-fn draw_boxes(grid: &mut [Vec<char>], layout: &RenderLayout<'_>) {
-    for (group_index, group) in layout.groups.iter().enumerate() {
+        if group.rows.is_empty() {
+            return Err(format!("line {}: empty group", group.line));
+        }
         for (row_index, row) in group.rows.iter().enumerate() {
-            for (service_index, (name, _)) in row.iter().enumerate() {
-                let (x, _) = layout.geometry(name, service_index);
-                Block::boxed(name.as_str()).draw_on(
-                    grid,
-                    x,
-                    layout.tops[group_index] + 2 + 4 * row_index,
-                );
+            for (col_index, (name, line)) in row.iter().enumerate() {
+                if name.contains("-->") {
+                    return Err(format!("line {line}: connections must be outside groups"));
+                }
+                validate_name(name, "service", *line)?;
+                if !seen.insert(name.clone()) {
+                    return Err(format!("line {line}: duplicate name"));
+                }
+                coords.insert(name.clone(), Pos { group: group_index, row: row_index, col: col_index });
             }
         }
     }
-}
-
-fn draw_titles(grid: &mut [Vec<char>], layout: &RenderLayout<'_>) {
-    for (group, &top) in layout.groups.iter().zip(layout.tops) {
-        draw_text(grid, top, 1, &format!(" {} ", group.name));
+    let mut edges = Vec::new();
+    for (line, text) in document.statements {
+        let (from, to) = parse_connection(&text, line)?;
+        edges.push(Edge { from, to, kind: Kind::Association, line });
     }
-}
-
-fn draw_same_group(grid: &mut [Vec<char>], layout: &RenderLayout<'_>) {
-    for link in layout.links {
-        if link.from.group != link.to.group {
-            continue;
-        }
-        let group = &layout.groups[link.from.group];
-        let (source_x, source_width) =
-            layout.geometry(&group.rows[link.from.row][link.from.service].0, link.from.service);
-        let (target_x, target_width) =
-            layout.geometry(&group.rows[link.to.row][link.to.service].0, link.to.service);
-        if link.from.row == link.to.row {
-            let y = layout.tops[link.from.group] + 3 + 4 * link.from.row;
-            if link.from.service < link.to.service {
-                arrow_h(grid, y, source_x + source_width, target_x - 1, '-', ">");
-            } else {
-                arrow_h(grid, y, source_x - 1, target_x + target_width, '-', "<");
-            }
-        } else {
-            let x = source_x + source_width / 2;
-            let source_y = layout.tops[link.from.group] + 4 + 4 * link.from.row;
-            let target_y = layout.tops[link.to.group] + 2 + 4 * link.to.row;
-            arrow_v(grid, x, source_y, target_y, '|');
-        }
-    }
-}
-
-fn draw_cross_group(grid: &mut [Vec<char>], layout: &RenderLayout<'_>) {
-    let mut lanes = vec![0; layout.groups.len().saturating_sub(1)];
-    for link in layout.links {
-        if link.from.group == link.to.group {
-            continue;
-        }
-        let (source_group, target_group) = (link.from.group, link.to.group);
-        let down = target_group > source_group;
-        let source_x = layout.centers[link.from.service];
-        let target_x = layout.centers[link.to.service];
-        let (source_y, target_y) = if down {
-            (
-                layout.tops[source_group] + 5 + 4 * link.from.row,
-                layout.tops[target_group] + 1 + 4 * link.to.row,
-            )
-        } else {
-            (
-                layout.tops[source_group] + 1 + 4 * link.from.row,
-                layout.tops[target_group] + 5 + 4 * link.to.row,
-            )
-        };
-        if source_x == target_x {
-            arrow_v(grid, source_x, source_y, target_y, '|');
-        } else {
-            let gap = source_group.min(target_group);
-            let lane = layout.tops[gap] + layout.heights[gap] + lanes[gap];
-            lanes[gap] += 1;
-            draw_vline(grid, source_x, source_y, lane, '|');
-            draw_hline(grid, lane, source_x, target_x, '-');
-            draw_vline(grid, target_x, lane, target_y, '|');
-            grid[target_y][target_x] = if down { 'v' } else { '^' };
-        }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::{run, validate_name};
-
-    #[test]
-    fn empty_name_is_rejected() {
-        let error = validate_name("", "service", 1).unwrap_err();
-        assert_eq!(error, "line 1: empty service name");
-    }
-
-    #[test]
-    fn error_cases() {
-        let cases = [
-            ("", "no groups"),
-            ("A", "no groups"),
-            ("A\nB", "no groups"),
-            ("A --> B", "no groups"),
-            ("group G\nA\n}", "line 1: expected '{'"),
-            ("layout { A }", "line 1: mixed block kinds"),
-            ("group G {\nA", "unclosed group"),
-            ("group G {\n}", "empty group"),
-            ("group G {\ngroup H {\nA\n}\n}", "line 2: nested group"),
-            ("group G {\nA; B\nA --> B\n}", "line 3: connections"),
-            ("}", "line 1: unexpected '}'"),
-            ("group G {\nA; A\n}", "duplicate name"),
-            ("group A {\nB\n}\ngroup G {\nA\n}", "duplicate name"),
-            ("group G {\nA\n}\ngroup G {\nB\n}", "duplicate name"),
-            ("group G {\nA\u{7}\n}", "invalid service name"),
-            ("group G {\nA; B\n}\nA B", "line 4: expected exactly one '-->'"),
-            ("group G {\nA; B\n}\nA --> B --> C", "line 4: expected exactly one '-->'"),
-            ("group G {\nA; B\n}\nA -->", "line 4: empty connection side"),
-            ("group G {\nA; B\n}\n--> B", "line 4: empty connection side"),
-            ("group G {\nA; B\n}\nA --> C", "unknown service"),
-            ("group G {\nA; B\n}\nC --> B", "unknown service"),
-            ("group G {\nA; B\n}\nA --> A", "line 4: cannot connect to itself"),
-            ("group G {\nA; B\n}\nA --> B\nA --> B", "duplicate connection"),
-            ("group G {\nA; B\n}\nA --> B\nB --> A", "duplicate connection"),
-            ("group G {\nA, B, C\n}\nA --> C", "not adjacent in group"),
-            (
-                "group G1 {\nA\n}\ngroup G2 {\nB\n}\ngroup G3 {\nC\n}\nA --> C",
-                "groups not adjacent",
-            ),
-        ];
-        for (input, expected) in cases {
-            let error = run(input).unwrap_err();
-            assert!(error.contains(expected), "input: {input:?}, error: {error:?}");
-        }
-
-        for name in ["A{B", "A}B", "A#B", "A|B", "A<B", "A>B"] {
-            assert!(
-                run(&format!("group G {{\n{name}\n}}"))
-                    .unwrap_err()
-                    .contains("invalid service name")
-            );
-        }
-        for name in ["G,H", "G;H", "G#H", "G|H", "G<H", "G>H"] {
-            assert!(
-                run(&format!("group {name} {{\nA\n}}")).unwrap_err().contains("invalid group name")
-            );
-        }
-    }
+    validate_edges(&edges, &coords, EdgeRules::Architecture)?;
+    Ok(Scene { blocks: groups, edges, framed: true, outer: String::new() })
 }

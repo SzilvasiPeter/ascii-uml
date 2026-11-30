@@ -5,6 +5,6 @@ input_file: tests/cases/usecase/left-right-ports.txt
 ---
       + S ----+
  o    |       |    o
-/|\-+-+-( A )-+-+-/|\
+/|\---+-( A )-+---/|\
 / \   |       |   / \
  L    +-------+    R
