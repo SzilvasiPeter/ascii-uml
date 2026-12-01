@@ -12,25 +12,14 @@ impl Rect {
     pub const fn new(x: usize, y: usize, w: usize, h: usize) -> Self {
         Self { x, y, w, h }
     }
-
     pub const fn right(self) -> usize {
         self.x + self.w - 1
     }
-
     pub const fn bottom(self) -> usize {
         self.y + self.h - 1
     }
-
     pub const fn center_x(self) -> usize {
         self.x + self.w / 2
-    }
-
-    pub fn top_port(self, slot: usize) -> (usize, usize) {
-        (self.x + 1 + slot.min(self.w.saturating_sub(3)), self.y)
-    }
-
-    pub fn bottom_port(self, slot: usize) -> (usize, usize) {
-        (self.x + 1 + slot.min(self.w.saturating_sub(3)), self.bottom())
     }
 }
 
@@ -40,46 +29,38 @@ impl Canvas {
     pub fn new(width: usize, height: usize) -> Self {
         Self(vec![vec![' '; width]; height])
     }
-
     pub fn put(&mut self, x: usize, y: usize, glyph: char) {
         let current = self.0[y][x];
-        let horizontal = matches!(current, '-' | '.');
-        let vertical = matches!(current, '|' | ':');
+        let cross = current == '+'
+            || glyph == '+'
+            || (matches!(current, '-' | '.') && matches!(glyph, '|' | ':'))
+            || (matches!(current, '|' | ':') && matches!(glyph, '-' | '.'));
         self.0[y][x] = if current == ' ' || current == glyph {
             glyph
-        } else if current == '+'
-            || glyph == '+'
-            || (horizontal && matches!(glyph, '|' | ':'))
-            || (vertical && matches!(glyph, '-' | '.'))
-        {
+        } else if cross {
             '+'
         } else {
             glyph
         };
     }
-
     pub fn set(&mut self, x: usize, y: usize, glyph: char) {
         self.0[y][x] = glyph;
     }
-
     pub fn text(&mut self, row: usize, col: usize, text: &str) {
         for (offset, glyph) in text.chars().enumerate() {
             self.0[row][col + offset] = glyph;
         }
     }
-
     pub fn hline(&mut self, row: usize, a: usize, b: usize, glyph: char) {
         for col in a.min(b)..=a.max(b) {
             self.put(col, row, glyph);
         }
     }
-
     pub fn vline(&mut self, col: usize, a: usize, b: usize, glyph: char) {
         for row in a.min(b)..=a.max(b) {
             self.put(col, row, glyph);
         }
     }
-
     pub fn frame(&mut self, rect: Rect, title: &str) {
         self.hline(rect.y, rect.x, rect.right(), '-');
         self.hline(rect.bottom(), rect.x, rect.right(), '-');
@@ -93,7 +74,6 @@ impl Canvas {
         }
         self.text(rect.y, rect.x + 1, &format!(" {title} "));
     }
-
     pub fn render(self, trim: bool) -> String {
         self.0
             .into_iter()
@@ -162,16 +142,4 @@ pub fn route_via(
         }
     }
     canvas.set(b.0, b.1, head);
-}
-
-/// Frames arbitrary text, used by class diagrams with a named layout.
-pub fn frame_text(title: &str, content: &str) -> String {
-    let lines: Vec<_> = content.lines().collect();
-    let width = lines.iter().chain([&title]).map(|s| s.chars().count()).max().unwrap_or(0) + 4;
-    let mut canvas = Canvas::new(width, lines.len() + 2);
-    canvas.frame(Rect::new(0, 0, width, lines.len() + 2), title);
-    for (row, line) in lines.iter().enumerate() {
-        canvas.text(row + 1, 1, &format!(" {line}"));
-    }
-    canvas.render(true)
 }

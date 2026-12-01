@@ -3,26 +3,21 @@ use super::{links, parse_document};
 
 super::run!(Diagram);
 
-#[derive(Debug, Clone, Copy)]
-struct Arrow {
-    fill: char,
-    head: bool,
-}
-
-const ARROWS: &[(&str, (Arrow, bool))] = &[
-    ("-->", (Arrow { fill: '-', head: true }, false)),
-    ("<--", (Arrow { fill: '-', head: true }, true)),
-    ("---", (Arrow { fill: '-', head: false }, false)),
-    ("...", (Arrow { fill: '.', head: false }, false)),
-    ("..>", (Arrow { fill: '.', head: true }, false)),
-    ("<..", (Arrow { fill: '.', head: true }, true)),
+const ARROWS: &[(&str, (char, bool, bool))] = &[
+    ("-->", ('-', true, false)),
+    ("<--", ('-', true, true)),
+    ("---", ('-', false, false)),
+    ("...", ('.', false, false)),
+    ("..>", ('.', true, false)),
+    ("<..", ('.', true, true)),
 ];
 
 #[derive(Debug)]
 struct Event {
     from: usize,
-    arrow: Arrow,
     to: usize,
+    fill: char,
+    head: bool,
     message: String,
 }
 
@@ -38,14 +33,13 @@ impl Diagram {
         if !document.blocks.is_empty() {
             return Err("no messages found in input".to_owned());
         }
-        let mut participants = Vec::new();
-        let mut events = Vec::new();
+        let (mut participants, mut events) = (Vec::new(), Vec::new());
         for (line, statement) in document.statements {
             let (connection, message) =
                 statement.split_once(':').ok_or_else(|| format!("line {line}: expected ':' before the message"))?;
             let message = message.trim();
             let mut splits = links(connection, ARROWS);
-            let Some((left, (arrow, points_left), right)) = splits.next() else {
+            let Some((left, (fill, head, points_left), right)) = splits.next() else {
                 return Err(format!("line {line}: expected one of: --> <-- ..> <.. --- ..."));
             };
             if splits.next().is_some() {
@@ -66,7 +60,7 @@ impl Diagram {
                 })
             });
             let (from, to) = if points_left { (right, left) } else { (left, right) };
-            events.push(Event { from, to, arrow, message: message.to_owned() });
+            events.push(Event { from, to, fill, head, message: message.to_owned() });
         }
         if events.is_empty() {
             return Err("no messages found in input".to_owned());
@@ -97,18 +91,14 @@ impl Diagram {
         for (index, event) in self.events.iter().enumerate() {
             let row = 4 + 3 * index;
             canvas.text(row, centers[event.from.min(event.to)] + 2, &event.message);
-            draw_connection(&mut canvas, row + 1, centers[event.from], centers[event.to], event.arrow);
+            let (from, to) = if event.from < event.to {
+                (centers[event.from] + 1, centers[event.to] - 1)
+            } else {
+                (centers[event.from] - 1, centers[event.to] + 1)
+            };
+            let head = if event.head { if from < to { ">" } else { "<" } } else { "" };
+            arrow_h(&mut canvas, row + 1, from, to, event.fill, head);
         }
         canvas.render(false)
     }
-}
-
-fn draw_connection(canvas: &mut Canvas, row: usize, from: usize, to: usize, arrow: Arrow) {
-    let (from, to) = if from < to { (from + 1, to - 1) } else { (from - 1, to + 1) };
-    let head = match (arrow.head, from < to) {
-        (true, true) => ">",
-        (true, false) => "<",
-        _ => "",
-    };
-    arrow_h(canvas, row, from, to, arrow.fill, head);
 }

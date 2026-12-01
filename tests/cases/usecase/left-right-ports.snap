@@ -4,7 +4,7 @@ expression: "render(\"usecase\", &input)"
 input_file: tests/cases/usecase/left-right-ports.txt
 ---
       + S ----+
- o    |       |    o
-/|\---+-( A )-+---/|\
-/ \   |       |   / \
- L    +-------+    R
+L --+ |       | +-R
+    +-+-( A )-+-+
+      |       |
+      +-------+

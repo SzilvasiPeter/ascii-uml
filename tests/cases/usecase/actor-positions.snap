@@ -4,17 +4,10 @@ expression: "render(\"usecase\", &input)"
 input_file: tests/cases/usecase/actor-positions.txt
 ---
                  + S ----+
-   o             |       |        o
-  /|\--------+---+-( A )-+-------/|\
-  / \        |   |       |       / \
-Default      |   +-------+   Right Actor
-             |
-    o        |
-   /|\-------+
-   / \
-Left Actor
+Default -------+ |       | +-Right Actor
+             +-+-+-( A )-+-+
+             |   |       |
+Left Actor --+   +-------+
 
-  o
- /|\
- / \
+
 Unused

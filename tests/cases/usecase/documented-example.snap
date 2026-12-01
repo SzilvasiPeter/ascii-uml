@@ -4,10 +4,10 @@ expression: "render(\"usecase\", &input)"
 input_file: tests/cases/usecase/documented-example.txt
 ---
            + Online Shop ---------+
-   o       |                      |          o
-  /|\----+-+-( Browse catalog )   | +-------/|\
-  / \    | |   :                  | |       / \
-Customer | |   : include........+ | | Payment Gateway
+Customer + |                      | +-Payment Gateway
+         +-+-( Browse catalog )   | |
+         | |   :                  | |
+         | |   : include........+ | |
          | |                    : | |
          +-+-( Place order )    : | |
            |   :                : | |

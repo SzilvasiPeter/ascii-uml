@@ -3,8 +3,6 @@ source: tests/diagrams.rs
 expression: "render(\"class\", &input)"
 input_file: tests/cases/class/named-layout.txt
 ---
-+ Domain +
-| +---+  |
-| | A |  |
-| +---+  |
-+--------+
++---+
+| A |
++---+

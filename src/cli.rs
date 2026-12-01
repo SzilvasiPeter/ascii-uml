@@ -1,4 +1,5 @@
-use crate::diagrams::{architecture, class, sequence, usecase};
+use crate::diagrams::grid::{self, EdgeRules};
+use crate::diagrams::{sequence, usecase};
 
 /// Limit inputs to 4 KiB to bound memory use.
 const MAX_INPUT_BYTES: u64 = 4 * 1024;
@@ -6,23 +7,10 @@ const MAX_INPUT_BYTES: u64 = 4 * 1024;
 type Runner = fn(&str) -> Result<String, String>;
 const COMMANDS: &[(&str, Runner)] = &[
     ("sequence", sequence::run),
-    ("class", class::run),
+    ("class", |input| grid::parse(input, EdgeRules::Class).map(|scene| scene.render())),
     ("usecase", usecase::run),
-    ("architecture", architecture::run),
+    ("architecture", |input| grid::parse(input, EdgeRules::Architecture).map(|scene| scene.render())),
 ];
-
-enum Error {
-    Usage(String),
-    Message(String),
-}
-
-impl std::fmt::Display for Error {
-    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Usage(message) | Self::Message(message) => formatter.write_str(message),
-        }
-    }
-}
 
 pub fn usage() -> String {
     let commands =
@@ -41,43 +29,42 @@ pub fn usage() -> String {
 pub fn run(args: &[String]) {
     match execute(args) {
         Ok(message) => println!("{message}"),
-        Err(Error::Usage(message)) => eprintln!("error: {message}\n\n{}", usage()),
-        Err(Error::Message(message)) => eprintln!("error: {message}"),
+        Err((true, message)) => eprintln!("error: {message}\n\n{}", usage()),
+        Err((false, message)) => eprintln!("error: {message}"),
     }
 }
 
-fn execute(args: &[String]) -> Result<String, Error> {
+fn execute(args: &[String]) -> Result<String, (bool, String)> {
+    let fail = |usage: bool, message: &str| Err((usage, message.to_owned()));
     let Some(command) = args.first() else {
-        return Err(Error::Usage("missing command".into()));
+        return fail(true, "missing command");
     };
     match command.as_str() {
         "-h" | "--help" => return Ok(usage()),
-        "-V" | "--version" => {
-            return Ok(format!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION")));
-        }
-        option if option.starts_with('-') => return Err(Error::Usage("unknown option".into())),
+        "-V" | "--version" => return Ok(format!("{} {}", env!("CARGO_PKG_NAME"), env!("CARGO_PKG_VERSION"))),
+        option if option.starts_with('-') => return fail(true, "unknown option"),
         _ => {}
     }
     let Some(&(_, render)) = COMMANDS.iter().find(|(name, _)| *name == command.as_str()) else {
-        return Err(Error::Usage("unknown command".into()));
+        return fail(true, "unknown command");
     };
     let [path] = &args[1..] else {
-        return Err(match args.len() {
-            1 => Error::Usage("missing input file".into()),
-            _ => Error::Message("too many input files".into()),
-        });
+        return match args.len() {
+            1 => fail(true, "missing input file"),
+            _ => fail(false, "too many input files"),
+        };
     };
-    render(&read_input(path)?).map_err(Error::Message)
+    render(&read_input(path)?).map_err(|message| (false, message))
 }
 
-fn read_input(path: &str) -> Result<String, Error> {
-    let failed = |_| Error::Message("failed to read input file".into());
+fn read_input(path: &str) -> Result<String, (bool, String)> {
+    let failed = |_| (false, "failed to read input file".to_owned());
     let metadata = std::fs::metadata(path).map_err(failed)?;
     if !metadata.is_file() {
-        return Err(Error::Message("input file is not a regular file".into()));
+        return Err((false, "input file is not a regular file".into()));
     }
     if metadata.len() > MAX_INPUT_BYTES {
-        return Err(Error::Message("input file is too large".into()));
+        return Err((false, "input file is too large".into()));
     }
     std::fs::read_to_string(path).map_err(failed)
 }

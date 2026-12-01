@@ -8,8 +8,15 @@ macro_rules! run {
 }
 pub(super) use run;
 
-pub mod architecture;
-pub mod class;
+/// Returns a line-prefixed error unless `condition` holds.
+macro_rules! ensure {
+    ($condition:expr, $line:expr, $($arg:tt)*) => {
+        if !$condition {
+            return Err(format!("line {}: {}", $line, format_args!($($arg)*)));
+        }
+    };
+}
+
 pub mod draw;
 pub mod grid;
 pub mod sequence;
@@ -48,8 +55,7 @@ pub fn parse_document(input: &str, expected: &str) -> Result<Document, String> {
     let mut document = Document { blocks: Vec::new(), statements: Vec::new() };
     let mut current = None;
     for (index, raw) in input.lines().enumerate() {
-        let line = index + 1;
-        let text = raw.trim();
+        let (line, text) = (index + 1, raw.trim());
         if text.is_empty() || text.starts_with('#') {
             continue;
         }
@@ -81,7 +87,18 @@ pub fn parse_document(input: &str, expected: &str) -> Result<Document, String> {
             content
         };
         let closed = content.ends_with('}');
-        append_rows(current.as_mut().unwrap(), content.strip_suffix('}').unwrap_or(content), line);
+        let block = current.as_mut().unwrap();
+        for row in content.strip_suffix('}').unwrap_or(content).split(';') {
+            let cells: Vec<_> = row
+                .split(',')
+                .map(str::trim)
+                .filter(|item| !item.is_empty())
+                .map(|item| (item.to_owned(), line))
+                .collect();
+            if !cells.is_empty() {
+                block.rows.push(cells);
+            }
+        }
         if closed {
             document.blocks.push(current.take().unwrap());
         }
@@ -90,16 +107,6 @@ pub fn parse_document(input: &str, expected: &str) -> Result<Document, String> {
         return Err(format!("line {}: unclosed {expected}", block.line));
     }
     Ok(document)
-}
-
-fn append_rows(block: &mut Block, content: &str, line: usize) {
-    for row in content.split(';') {
-        let row: Vec<_> =
-            row.split(',').map(str::trim).filter(|item| !item.is_empty()).map(|item| (item.to_owned(), line)).collect();
-        if !row.is_empty() {
-            block.rows.push(row);
-        }
-    }
 }
 
 /// Finds operators from left to right, returning trimmed endpoints.
