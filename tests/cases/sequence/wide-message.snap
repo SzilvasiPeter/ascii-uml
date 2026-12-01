@@ -3,13 +3,13 @@ source: tests/diagrams.rs
 expression: "render(\"sequence\", &input)"
 input_file: tests/cases/sequence/wide-message.txt
 ---
-+-----+ +-----+ +-----+   +-----+ 
-| aa  | | bb  | | c1  |   | c2  | 
-+-----+ +-----+ +-----+   +-----+ 
-   |       |       |         |    
-   | a     |       |         |    
-   |------>|       |         |    
-   |       |       |         |    
-   |       |       | aaaaaaa |    
-   |       |       |-------->|    
++-----+ +-----+ +-----+   +-----+
+| aa  | | bb  | | c1  |   | c2  |
++-----+ +-----+ +-----+   +-----+
+   |       |       |         |
+   | a     |       |         |
+   |------>|       |         |
+   |       |       |         |
+   |       |       | aaaaaaa |
+   |       |       |-------->|
    |       |       |         |

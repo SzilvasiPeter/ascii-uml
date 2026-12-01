@@ -1,6 +1,6 @@
 use std::collections::{HashMap, HashSet};
 
-use super::draw::{Axis, Canvas, Rect, route_via};
+use super::draw::{Canvas, Rect, route_v};
 use super::{parse_document, single_block, split_link, validate_name as base_validate};
 
 super::run!(Diagram);
@@ -39,12 +39,8 @@ fn parse_actor(line: usize, text: &str) -> Result<(String, bool), String> {
     let (right, name) = if let Some(actor) = rest.strip_prefix('(') {
         let (side, name) = actor.split_once(')').ok_or_else(bad)?;
         ensure!(name.starts_with(char::is_whitespace), line, "malformed actor line");
-        let right = match side {
-            "left" => false,
-            "right" => true,
-            _ => return Err(bad()),
-        };
-        (right, name.trim_start())
+        ensure!(matches!(side, "left" | "right"), line, "malformed actor line");
+        (side == "right", name.trim_start())
     } else {
         ensure!(!rest.starts_with(':'), line, "malformed actor line");
         (false, rest)
@@ -105,19 +101,14 @@ impl Diagram {
         }
         ensure!(!ucs.is_empty(), block.line, "empty system block has no use cases");
         let mut actors = Vec::new();
-        for (line, text) in &document.statements {
-            if is_actor(text) {
-                let (name, right) = parse_actor(*line, text)?;
-                let endpoint = Endpoint::Actor(actors.len());
-                ensure!(lookup.insert(name.clone(), endpoint).is_none(), *line, "duplicate name '{name}'");
-                actors.push(Actor { name, right });
-            }
+        for (line, text) in document.statements.iter().filter(|(_, text)| is_actor(text)) {
+            let (name, right) = parse_actor(*line, text)?;
+            let endpoint = Endpoint::Actor(actors.len());
+            ensure!(lookup.insert(name.clone(), endpoint).is_none(), *line, "duplicate name '{name}'");
+            actors.push(Actor { name, right });
         }
         let (mut edges, mut pairs, mut deps, mut rows) = (Vec::new(), HashSet::new(), HashSet::new(), HashSet::new());
-        for (line, text) in &document.statements {
-            if is_actor(text) {
-                continue;
-            }
+        for (line, text) in document.statements.iter().filter(|(_, text)| !is_actor(text)) {
             let msg = "a system block, actor declaration, association ('-->'), or dependency ('..>')";
             ensure!(text.contains("..>") || text.contains("-->"), line, "expected {msg}");
             let (from, to, dep) = parse_link(*line, text)?;
@@ -131,8 +122,7 @@ impl Diagram {
                 };
                 ensure!(deps.insert((source, target)), line, "duplicate dependency");
                 let row = 2 + 4 * source;
-                let label_row = if target > source { row + 2 } else { row - 2 };
-                ensure!(rows.insert(label_row), line, "label row overlaps");
+                ensure!(rows.insert(if target > source { row + 2 } else { row - 2 }), line, "label row overlaps");
                 edges.push(Edge { src: source, dst: target, dep: Some(dep) });
             } else {
                 let (actor, usecase) = match (source, target) {
@@ -155,16 +145,14 @@ impl Diagram {
             counts[side] += 1;
             widths[side] = widths[side].max(actor.name.chars().count().max(3));
         }
-        let ([left_count, right_count], [left_width, right_width]) = (counts, widths);
         let usecase_width = self.ucs.iter().map(|name| name.chars().count() + 4).max().unwrap_or(0);
-        let dependencies = self.edges.iter().filter(|edge| edge.dep.is_some());
-        let lanes = dependencies.clone().filter(|edge| edge.src.abs_diff(edge.dst) > 1).count();
-        let left = left_width + 2 * left_count + usize::from(left_count > 0);
-        let tw = if dependencies.clone().next().is_some() { usecase_width.max(13) } else { usecase_width };
+        let lanes = self.edges.iter().filter(|edge| edge.dep.is_some() && edge.src.abs_diff(edge.dst) > 1).count();
+        let left = widths[0] + 2 * counts[0] + usize::from(counts[0] > 0);
+        let tw = if self.edges.iter().any(|edge| edge.dep.is_some()) { usecase_width.max(13) } else { usecase_width };
         let right = left + (tw + 2 + 2 * lanes).max(self.system.chars().count() + 4) + 1;
-        let rcol = right + 1 + 2 * right_count + usize::from(right_count > 0);
-        let width = if right_count > 0 { (right + 1).max(rcol + right_width) } else { right + 1 };
-        let height = (4 * self.ucs.len() + 1).max(3 * left_count.max(right_count));
+        let rcol = right + 1 + 2 * counts[1] + usize::from(counts[1] > 0);
+        let width = if counts[1] > 0 { (right + 1).max(rcol + widths[1]) } else { right + 1 };
+        let height = (4 * self.ucs.len() + 1).max(3 * counts[0].max(counts[1]));
         let mut canvas = Canvas::new(width, height);
         canvas.frame(Rect::new(left, 0, right - left + 1, 4 * self.ucs.len() + 1), &self.system);
         for (index, name) in self.ucs.iter().enumerate() {
@@ -182,25 +170,23 @@ impl Diagram {
             for edge in self.edges.iter().filter(|edge| edge.dep.is_none() && edge.src == group) {
                 let row = 2 + 4 * edge.dst;
                 let x = if actor.right { left + self.ucs[edge.dst].chars().count() + 6 } else { left + 1 };
-                route_via(&mut canvas, (from, top), (x, row), lane, Axis::Vertical, ('|', '-', '-'));
+                route_v(&mut canvas, (from, top), (x, row), lane, ('|', '-', '-'));
             }
         }
-        let (down, up) = (left + 4, left + 6);
         let mut lane = 0;
-        for edge in dependencies {
+        for edge in self.edges.iter().filter(|edge| edge.dep.is_some()) {
             let (src, dst) = (2 + 4 * edge.src, 2 + 4 * edge.dst);
-            let (pos, target_row, head) = if dst > src { (down, dst - 1, 'v') } else { (up, dst + 1, '^') };
+            let (pos, target_row, head) = if dst > src { (left + 4, dst - 1, 'v') } else { (left + 6, dst + 1, '^') };
             let (port_row, line_row) = if dst > src { (src + 1, src + 2) } else { (src - 1, src - 2) };
             canvas.put(pos, port_row, ':');
-            let label = edge.dep.unwrap();
             if edge.src.abs_diff(edge.dst) != 1 {
                 let px = left + 3 + tw + 2 * lane;
                 lane += 1;
-                route_via(&mut canvas, (pos, line_row), (pos, target_row), px, Axis::Vertical, (':', '.', head));
+                route_v(&mut canvas, (pos, line_row), (pos, target_row), px, (':', '.', head));
             }
-            canvas.text(line_row, pos, &format!(": {label}"));
+            canvas.text(line_row, pos, &format!(": {}", edge.dep.unwrap()));
             canvas.put(pos, target_row, head);
         }
-        canvas.render(true)
+        canvas.render()
     }
 }

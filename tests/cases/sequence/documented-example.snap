@@ -3,19 +3,19 @@ source: tests/diagrams.rs
 expression: "render(\"sequence\", &input)"
 input_file: tests/cases/sequence/documented-example.txt
 ---
-+---------+             +---------+ 
-| student |             | master  | 
-+---------+             +---------+ 
-     |                       |      
-     | enter room            |      
-     |-----------------------|      
-     |                       |      
-     | ask the way           |      
-     |---------------------->|      
-     |                       |      
-     | show the way          |      
-     |<......................|      
-     |                       |      
-     | student knows the way |      
-     |.......................|      
++---------+             +---------+
+| student |             | master  |
++---------+             +---------+
+     |                       |
+     | enter room            |
+     |-----------------------|
+     |                       |
+     | ask the way           |
+     |---------------------->|
+     |                       |
+     | show the way          |
+     |<......................|
+     |                       |
+     | student knows the way |
+     |.......................|
      |                       |

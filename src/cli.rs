@@ -13,12 +13,11 @@ const COMMANDS: &[(&str, Runner)] = &[
 ];
 
 pub fn usage() -> String {
-    let commands =
-        COMMANDS.iter().map(|(name, _)| format!("  {name:<13} Build a {name} diagram")).collect::<Vec<_>>().join("\n");
+    let list = COMMANDS.iter().map(|(n, _)| format!("  {n:<13} Build a {n} diagram")).collect::<Vec<_>>().join("\n");
     format!(
         "Create ASCII UML diagrams from text descriptions.\n\n\
          Usage: {} <COMMAND> FILE\n\n\
-         Commands:\n{commands}\n\n\
+         Commands:\n{list}\n\n\
          Options:\n  -h, --help     Show help\n  -V, --version  Show version\n\n\
          Input must be a regular file, max {} KiB.\n",
         env!("CARGO_PKG_NAME"),

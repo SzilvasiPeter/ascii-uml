@@ -11,9 +11,7 @@ pub(super) use run;
 /// Returns a line-prefixed error unless `condition` holds.
 macro_rules! ensure {
     ($condition:expr, $line:expr, $($arg:tt)*) => {
-        if !$condition {
-            return Err(format!("line {}: {}", $line, format_args!($($arg)*)));
-        }
+        if !$condition { return Err(format!("line {}: {}", $line, format_args!($($arg)*))); }
     };
 }
 
@@ -34,47 +32,39 @@ pub struct Document {
 }
 
 pub fn single_block<'a>(document: &'a Document, kind: &str) -> Result<&'a Block, String> {
-    match document.blocks.as_slice() {
-        [block] => Ok(block),
-        [] => Err(format!("missing {kind} block")),
-        _ => Err(format!("duplicate {kind} block")),
+    if document.blocks.len() > 1 {
+        return Err(format!("duplicate {kind} block"));
     }
+    document.blocks.first().ok_or_else(|| format!("missing {kind} block"))
 }
 
 pub fn validate_name(name: &str, prefix: &str, forbidden: &[char]) -> Result<(), String> {
-    if name.is_empty() {
-        return Err("name must not be empty".to_owned());
+    match name {
+        "" => Err("name must not be empty".to_owned()),
+        _ if name.chars().any(|character| character.is_control() || forbidden.contains(&character)) => {
+            Err(format!("invalid {prefix}name '{}'", name.escape_debug()))
+        }
+        _ => Ok(()),
     }
-    if name.chars().any(|character| character.is_control() || forbidden.contains(&character)) {
-        return Err(format!("invalid {prefix}name '{}'", name.escape_debug()));
-    }
-    Ok(())
 }
 
 pub fn parse_document(input: &str, expected: &str) -> Result<Document, String> {
-    let mut document = Document { blocks: Vec::new(), statements: Vec::new() };
-    let mut current = None;
+    let (mut document, mut current) = (Document { blocks: Vec::new(), statements: Vec::new() }, None::<Block>);
     for (index, raw) in input.lines().enumerate() {
         let (line, text) = (index + 1, raw.trim());
         if text.is_empty() || text.starts_with('#') {
             continue;
         }
-        let content = if current.is_some() {
-            if text.starts_with(expected) && text.contains('{') {
-                return Err(format!("line {line}: nested {expected}"));
-            }
-            text
+        let (block, content) = if let Some(block) = current.as_mut() {
+            ensure!(!(text.starts_with(expected) && text.contains('{')), line, "nested {expected}");
+            (block, text)
         } else {
             let Some((header, content)) = text.split_once('{') else {
-                if text == "}" {
-                    return Err(format!("line {line}: unexpected '}}'"));
-                }
+                ensure!(text != "}", line, "unexpected '}}'");
                 let starts = text
                     .strip_prefix(expected)
                     .is_some_and(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace));
-                if starts {
-                    return Err(format!("line {line}: expected '{{'"));
-                }
+                ensure!(!starts, line, "expected '{{'");
                 document.statements.push((line, text.to_owned()));
                 continue;
             };
@@ -84,10 +74,9 @@ pub fn parse_document(input: &str, expected: &str) -> Result<Document, String> {
                 .filter(|rest| rest.is_empty() || rest.starts_with(char::is_whitespace))
                 .ok_or_else(|| format!("line {line}: mixed block kinds"))?;
             current = Some(Block { name: name.trim().to_owned(), line, rows: Vec::new() });
-            content
+            (current.as_mut().unwrap(), content)
         };
         let closed = content.ends_with('}');
-        let block = current.as_mut().unwrap();
         for row in content.strip_suffix('}').unwrap_or(content).split(';') {
             let cells: Vec<_> = row
                 .split(',')
