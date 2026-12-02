@@ -90,8 +90,3 @@ pub fn links<'a, K: Copy>(text: &'a str, ops: &'a [(&'a str, K)]) -> impl Iterat
         })
     })
 }
-
-/// Splits `left <op> right` using the first operator that matches.
-pub fn split_link<'a, K: Copy>(text: &'a str, ops: &'a [(&'a str, K)]) -> Option<(&'a str, &'a str, K)> {
-    links(text, ops).next().map(|(left, kind, right)| (left, right, kind))
-}

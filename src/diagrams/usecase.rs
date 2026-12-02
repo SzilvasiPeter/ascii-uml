@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use super::draw::{Axis, Canvas, Rect, route};
-use super::{parse_document, split_link, validate_name as base_validate};
+use super::{links, parse_document, validate_name as base_validate};
 
 pub fn run(input: &str) -> Result<String, String> {
     Diagram::parse(input).map(|diagram| diagram.render())
@@ -58,7 +58,8 @@ fn parse_actor(line: usize, text: &str) -> Result<(String, bool), String> {
 }
 
 fn parse_link(line: usize, text: &str) -> Result<(String, String, Option<&'static str>), String> {
-    let (from, rest, dependency) = split_link(text, &[("..>", true), ("-->", false)])
+    let (from, dependency, rest) = links(text, &[("..>", true), ("-->", false)])
+        .next()
         .ok_or_else(|| format!("line {line}: expected an association ('-->')"))?;
     let (to, dep) = if dependency {
         let (to, label) = rest.split_once(':').ok_or_else(|| format!("line {line}: missing dependency label"))?;
@@ -178,7 +179,6 @@ impl Diagram {
             let px = left + 3 + tw + 2 * index;
             route(&mut canvas, (pos, line_row), (pos, target_row), px, (':', '.', head), Axis::Vertical);
             canvas.text(line_row, pos, &format!(": {}", edge.dep.unwrap()));
-            canvas.text(target_row, pos, head);
         }
         canvas.render()
     }

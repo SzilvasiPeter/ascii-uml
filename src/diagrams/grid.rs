@@ -4,7 +4,7 @@ use std::collections::HashSet;
 
 use super::Block;
 use super::draw::{Axis, Canvas, Rect, box_width, draw_box, route};
-use super::{parse_document, split_link, validate_name as base_validate};
+use super::{links, parse_document, validate_name as base_validate};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
@@ -48,8 +48,8 @@ impl EdgeRules {
     fn edge(self, line: usize, text: &str) -> Result<(String, String, Kind), String> {
         ensure!(self.class() || text.matches("-->").count() == 1, line, "expected exactly one '-->'");
         let ops = if self.class() { CLASS_OPS } else { ARCH_OPS };
-        let (from, to, kind) =
-            split_link(text, ops).ok_or_else(|| format!("line {line}: expected a relation operator"))?;
+        let (from, kind, to) =
+            links(text, ops).next().ok_or_else(|| format!("line {line}: expected a relation operator"))?;
         let side = if self.class() { "relation" } else { "connection" };
         ensure!(!from.is_empty() && !to.is_empty(), line, "empty {side} side");
         self.named(line, from)?;
