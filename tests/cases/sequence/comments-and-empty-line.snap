@@ -3,10 +3,10 @@ source: tests/diagrams.rs
 expression: "render(\"sequence\", &input)"
 input_file: tests/cases/sequence/comments-and-empty-line.txt
 ---
-+---+ +---+
-| A | | B |
-+---+ +---+
-  |     |
-  | hi  |
-  |---->|
-  |     |
++---+  +---+
+| A |  | B |
++---+  +---+
+  |      |
+  | hi   |
+  |----->|
+  |      |

@@ -3,10 +3,10 @@ source: tests/diagrams.rs
 expression: "render(\"sequence\", &input)"
 input_file: tests/cases/sequence/solid-arrow-right.txt
 ---
-+---+ +---+
-| A | | B |
-+---+ +---+
-  |     |
-  | x   |
-  |---->|
-  |     |
++---+  +---+
+| A |  | B |
++---+  +---+
+  |      |
+  | x    |
+  |----->|
+  |      |

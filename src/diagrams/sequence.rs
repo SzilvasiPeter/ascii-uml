@@ -1,7 +1,9 @@
-use super::draw::{Canvas, arrow_h, box_width, draw_box};
+use super::draw::{Axis, Canvas, box_width, draw_box, route};
 use super::{links, parse_document};
 
-super::run!(Diagram);
+pub fn run(input: &str) -> Result<String, String> {
+    Diagram::parse(input).map(|diagram| diagram.render())
+}
 
 const ARROWS: &[(&str, (char, bool, bool))] = &[
     ("-->", ('-', true, false)),
@@ -12,7 +14,6 @@ const ARROWS: &[(&str, (char, bool, bool))] = &[
     ("<..", ('.', true, true)),
 ];
 
-#[derive(Debug)]
 struct Event {
     from: usize,
     to: usize,
@@ -21,10 +22,16 @@ struct Event {
     message: String,
 }
 
-#[derive(Debug)]
 struct Diagram {
     actors: Vec<String>,
     events: Vec<Event>,
+}
+
+fn participant(actors: &mut Vec<String>, name: &str) -> usize {
+    actors.iter().position(|actor| actor == name).unwrap_or_else(|| {
+        actors.push(name.to_owned());
+        actors.len() - 1
+    })
 }
 
 impl Diagram {
@@ -45,12 +52,7 @@ impl Diagram {
             ensure!(!message.is_empty(), line, "message must not be empty");
             let control = [left, right, message].iter().any(|text| text.chars().any(char::is_control));
             ensure!(!control, line, "control characters are not allowed");
-            let [left, right] = [left, right].map(|name| {
-                participants.iter().position(|participant| participant == name).unwrap_or_else(|| {
-                    participants.push(name.to_owned());
-                    participants.len() - 1
-                })
-            });
+            let [left, right] = [left, right].map(|name| participant(&mut participants, name));
             let (from, to) = if points_left { (right, left) } else { (left, right) };
             events.push(Event { from, to, fill, head, message: message.to_owned() });
         }
@@ -62,19 +64,14 @@ impl Diagram {
 
     fn render(&self) -> String {
         let widths: Vec<_> = self.actors.iter().map(|name| box_width(name)).collect();
-        let mut gaps: Vec<_> = widths.windows(2).map(|pair| pair[0] / 2 + pair[1] / 2 + 2).collect();
-        for event in &self.events {
-            let (left, right) = (event.from.min(event.to), event.from.max(event.to));
-            gaps[left] += (event.message.chars().count() + 3).saturating_sub(gaps[left..right].iter().sum());
-        }
-        let row_width = widths[0] / 2 + gaps.iter().sum::<usize>() + widths.last().unwrap() / 2 + 2;
-        let centers: Vec<_> =
-            gaps.iter().chain(&[0]).scan(widths[0] / 2, |x, gap| Some(std::mem::replace(x, *x + gap))).collect();
-        let lefts: Vec<_> = centers.iter().zip(&widths).map(|(center, width)| center - width / 2).collect();
+        let longest = self.events.iter().map(|event| event.message.chars().count() + 3).max().unwrap_or(0);
+        let gap = longest.max(widths[0] + 2);
+        let centers: Vec<_> = (0..self.actors.len()).map(|index| widths[0] / 2 + index * gap).collect();
+        let row_width = centers.last().unwrap() + widths.last().unwrap() / 2 + 2;
         let height = 4 + 3 * self.events.len();
         let mut canvas = Canvas::new(row_width, height);
         for (index, name) in self.actors.iter().enumerate() {
-            draw_box(&mut canvas, name, lefts[index], 0);
+            draw_box(&mut canvas, name, centers[index] - widths[index] / 2, 0);
             canvas.vline(centers[index], 3, height - 1, '|');
         }
         for (index, event) in self.events.iter().enumerate() {
@@ -83,7 +80,8 @@ impl Diagram {
             let (from, to) = (centers[event.from], centers[event.to]);
             let (from, to) = if event.from < event.to { (from + 1, to - 1) } else { (from - 1, to + 1) };
             let head = if event.head { if from < to { ">" } else { "<" } } else { "" };
-            arrow_h(&mut canvas, row + 1, from, to, event.fill, head);
+            let (a, b) = ((from, row + 1), (to, row + 1));
+            route(&mut canvas, a, b, row + 1, (event.fill, event.fill, head), Axis::Horizontal);
         }
         canvas.render()
     }

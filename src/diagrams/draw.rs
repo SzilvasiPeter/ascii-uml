@@ -12,15 +12,6 @@ impl Rect {
     pub const fn new(x: usize, y: usize, w: usize, h: usize) -> Self {
         Self { x, y, w, h }
     }
-    pub const fn right(self) -> usize {
-        self.x + self.w - 1
-    }
-    pub const fn bottom(self) -> usize {
-        self.y + self.h - 1
-    }
-    pub const fn center_x(self) -> usize {
-        self.x + self.w / 2
-    }
 }
 
 pub struct Canvas(Vec<Vec<char>>);
@@ -36,39 +27,30 @@ impl Canvas {
             || matches!((current, glyph), ('-' | '.', '|' | ':') | ('|' | ':', '-' | '.'));
         self.0[y][x] = if cross && current != glyph { '+' } else { glyph };
     }
-    pub fn set(&mut self, x: usize, y: usize, glyph: char) {
-        self.0[y][x] = glyph;
-    }
     pub fn text(&mut self, row: usize, col: usize, text: &str) {
         self.0[row].iter_mut().skip(col).zip(text.chars()).for_each(|(cell, glyph)| *cell = glyph);
     }
     pub fn hline(&mut self, row: usize, a: usize, b: usize, glyph: char) {
-        for col in a.min(b)..=a.max(b) {
-            self.put(col, row, glyph);
-        }
+        (a.min(b)..=a.max(b)).for_each(|col| self.put(col, row, glyph));
     }
     pub fn vline(&mut self, col: usize, a: usize, b: usize, glyph: char) {
-        for row in a.min(b)..=a.max(b) {
-            self.put(col, row, glyph);
-        }
+        (a.min(b)..=a.max(b)).for_each(|row| self.put(col, row, glyph));
     }
     pub fn frame(&mut self, rect: Rect, title: &str) {
-        self.hline(rect.y, rect.x, rect.right(), '-');
-        self.hline(rect.bottom(), rect.x, rect.right(), '-');
-        self.vline(rect.x, rect.y, rect.bottom(), '|');
-        self.vline(rect.right(), rect.y, rect.bottom(), '|');
-        for (x, y) in [(rect.x, rect.y), (rect.x, rect.bottom()), (rect.right(), rect.y), (rect.right(), rect.bottom())]
-        {
+        let (right, bottom) = (rect.x + rect.w - 1, rect.y + rect.h - 1);
+        self.hline(rect.y, rect.x, right, '-');
+        self.hline(bottom, rect.x, right, '-');
+        self.vline(rect.x, rect.y, bottom, '|');
+        self.vline(right, rect.y, bottom, '|');
+        for (x, y) in [(rect.x, rect.y), (rect.x, bottom), (right, rect.y), (right, bottom)] {
             self.put(x, y, '+');
         }
         self.text(rect.y, rect.x + 1, &format!(" {title} "));
     }
     pub fn render(self) -> String {
-        self.0
-            .into_iter()
-            .map(|row| row.into_iter().collect::<String>().trim_end().to_owned())
-            .collect::<Vec<_>>()
-            .join("\n")
+        let rows: Vec<_> =
+            self.0.into_iter().map(|row| row.into_iter().collect::<String>().trim_end().to_owned()).collect();
+        rows.join("\n")
     }
 }
 
@@ -80,41 +62,34 @@ pub fn draw_box(canvas: &mut Canvas, label: &str, x: usize, y: usize) {
     let width = box_width(label);
     let border = format!("+{}+", "-".repeat(width - 2));
     let middle = format!("| {label}{}|", " ".repeat(width - 3 - label.chars().count()));
-    for (row, line) in [border.as_str(), &middle, &border].into_iter().enumerate() {
-        canvas.text(y + row, x, line);
-    }
-}
-
-/// Draws a horizontal line and writes `head` so it ends at `to`.
-pub fn arrow_h(canvas: &mut Canvas, row: usize, from: usize, to: usize, glyph: char, head: &str) {
-    canvas.hline(row, from, to, glyph);
-    let start = if to >= from { to + 1 - head.chars().count() } else { to };
-    canvas.text(row, start, head);
+    [border.as_str(), &middle, &border].into_iter().enumerate().for_each(|(row, line)| canvas.text(y + row, x, line));
 }
 
 type Point = (usize, usize);
-type Glyphs = (char, char, char);
+type Glyphs<'a> = (char, char, &'a str);
 
-/// Routes `a -> b` through a horizontal lane, then writes the head at `b`.
-pub fn route_h(canvas: &mut Canvas, a: Point, b: Point, lane: usize, (v, h, head): Glyphs) {
-    if a.0 == b.0 {
-        canvas.vline(a.0, a.1, b.1, v);
-    } else {
-        canvas.vline(a.0, a.1, lane, v);
-        canvas.hline(lane, a.0, b.0, h);
-        canvas.vline(b.0, lane, b.1, v);
-    }
-    canvas.set(b.0, b.1, head);
+#[derive(Clone, Copy)]
+pub enum Axis {
+    Horizontal,
+    Vertical,
 }
 
-/// Routes `a -> b` through a vertical lane, then writes the head at `b`.
-pub fn route_v(canvas: &mut Canvas, a: Point, b: Point, lane: usize, (v, h, head): Glyphs) {
-    if a.1 == b.1 {
-        canvas.hline(a.1, a.0, b.0, h);
-    } else {
-        canvas.hline(a.1, a.0, lane, h);
-        canvas.vline(lane, a.1, b.1, v);
-        canvas.hline(b.1, lane, b.0, h);
+/// Routes `a -> b` through a lane on `axis`, then writes the head ending at `b`.
+pub fn route(canvas: &mut Canvas, a: Point, b: Point, lane: usize, (v, h, head): Glyphs, axis: Axis) {
+    match axis {
+        Axis::Horizontal if a.0 == b.0 => canvas.vline(a.0, a.1, b.1, v),
+        Axis::Horizontal => {
+            canvas.vline(a.0, a.1, lane, v);
+            canvas.hline(lane, a.0, b.0, h);
+            canvas.vline(b.0, lane, b.1, v);
+        }
+        Axis::Vertical if a.1 == b.1 => canvas.hline(a.1, a.0, b.0, h),
+        Axis::Vertical => {
+            canvas.hline(a.1, a.0, lane, h);
+            canvas.vline(lane, a.1, b.1, v);
+            canvas.hline(b.1, lane, b.0, h);
+        }
     }
-    canvas.set(b.0, b.1, head);
+    let start = if b.0 >= a.0 { b.0 + 1 - head.chars().count() } else { b.0 };
+    canvas.text(b.1, start, head);
 }

@@ -11,6 +11,7 @@ input_file: tests/cases/architecture/cross-group-up-link.txt
 |   |   |
 +---+---+
     |
+    |
 + G2|---+
 |   |   |
 | +---+ |

@@ -3,16 +3,16 @@ source: tests/diagrams.rs
 expression: "render(\"usecase\", &input)"
 input_file: tests/cases/usecase/documented-example.txt
 ---
-           + Online Shop ---------+
-Customer + |                      | +-Payment Gateway
-         +-+-( Browse catalog )   | |
-         | |   :                  | |
-         | |   : include........+ | |
-         | |                    : | |
-         +-+-( Place order )    : | |
-           |   :                : | |
-           |   : extend         : | |
-           |   v................+ | |
-           | ( Pay )--------------+-+
-           |                      |
-           +----------------------+
+           + Online Shop -----------+
+Customer + |                        | +-Payment Gateway
+         +-+-( Browse catalog )     | |
+         | |   :                    | |
+         | |   : include........+   | |
+         | |                    :   | |
+         +-+-( Place order )    :   | |
+           |   :                :   | |
+           |   : extend.........+.+ | |
+           |   v................+.+ | |
+           | ( Pay )----------------+-+
+           |                        |
+           +------------------------+

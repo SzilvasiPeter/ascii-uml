@@ -13,14 +13,15 @@ const COMMANDS: &[(&str, Runner)] = &[
 ];
 
 pub fn usage() -> String {
-    let list = COMMANDS.iter().map(|(n, _)| format!("  {n:<13} Build a {n} diagram")).collect::<Vec<_>>().join("\n");
+    let list = COMMANDS.iter().map(|(name, _)| format!("  {name:<13} Build a {name} diagram")).collect::<Vec<_>>();
     format!(
         "Create ASCII UML diagrams from text descriptions.\n\n\
          Usage: {} <COMMAND> FILE\n\n\
-         Commands:\n{list}\n\n\
+         Commands:\n{}\n\n\
          Options:\n  -h, --help     Show help\n  -V, --version  Show version\n\n\
          Input must be a regular file, max {} KiB.\n",
         env!("CARGO_PKG_NAME"),
+        list.join("\n"),
         MAX_INPUT_BYTES / 1024,
     )
 }
@@ -47,13 +48,11 @@ fn execute(args: &[String]) -> Result<String, (bool, String)> {
     let Some(&(_, render)) = COMMANDS.iter().find(|(name, _)| *name == command.as_str()) else {
         return fail(true, "unknown command");
     };
-    let [path] = &args[1..] else {
-        return match args.len() {
-            1 => fail(true, "missing input file"),
-            _ => fail(false, "too many input files"),
-        };
-    };
-    render(&read_input(path)?).map_err(|message| (false, message))
+    match &args[1..] {
+        [path] => render(&read_input(path)?).map_err(|message| (false, message)),
+        [] => fail(true, "missing input file"),
+        _ => fail(false, "too many input files"),
+    }
 }
 
 fn read_input(path: &str) -> Result<String, (bool, String)> {
