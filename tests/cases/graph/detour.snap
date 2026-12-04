@@ -1,0 +1,24 @@
+---
+source: tests/graph.rs
+expression: snapshot(detour)
+---
+Input:
+layout { A, B; C, D; E }
+connection { A --> C: around }
+
+Output:
+ +---+         +---+
+ | A |         | B |
+ +---+         +---+
+around
+   |
+   v
+ +---+         +---+
+ | C |         | D |
+ +---+         +---+
+
+
+
+ +---+
+ | E |
+ +---+

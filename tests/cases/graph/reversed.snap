@@ -1,0 +1,22 @@
+---
+source: tests/graph.rs
+expression: snapshot(reversed)
+---
+Input:
+layout { B, A; D, C }
+connection {
+B <-- A: solid open
+D <|. C: dotted closed
+}
+
+Output:
+ +---+                +---+
+ | B |<-solid open----+ A |
+ +---+                +---+
+
+
+
+
+ +---+                +---+
+ | D |<dotted closed..+ C |
+ +---+                +---+

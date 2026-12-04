@@ -37,7 +37,7 @@ fn participant(actors: &mut Vec<String>, name: &str) -> usize {
 impl Diagram {
     fn parse(input: &str) -> Result<Self, String> {
         let document = parse_document(input, "")?;
-        let (mut participants, mut events) = (Vec::new(), Vec::new());
+        let (mut actors, mut events) = (Vec::new(), Vec::new());
         for (line, statement) in document.statements {
             let (connection, message) =
                 statement.split_once(':').ok_or_else(|| format!("line {line}: expected ':' before the message"))?;
@@ -52,14 +52,14 @@ impl Diagram {
             ensure!(!message.is_empty(), line, "message must not be empty");
             let control = [left, right, message].iter().any(|text| text.chars().any(char::is_control));
             ensure!(!control, line, "control characters are not allowed");
-            let [left, right] = [left, right].map(|name| participant(&mut participants, name));
+            let [left, right] = [left, right].map(|name| participant(&mut actors, name));
             let (from, to) = if points_left { (right, left) } else { (left, right) };
             events.push(Event { from, to, fill, head, message: message.to_owned() });
         }
         if events.is_empty() {
             return Err("no messages found in input".to_owned());
         }
-        Ok(Self { actors: participants, events })
+        Ok(Self { actors, events })
     }
 
     fn render(&self) -> String {

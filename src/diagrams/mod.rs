@@ -5,23 +5,27 @@ macro_rules! ensure {
     };
 }
 
-pub mod draw;
-pub mod grid;
-pub mod sequence;
-pub mod usecase;
+pub(crate) mod draw;
+// TODO: integrate the graph mod usage for the diagrams
+// we should remove draw and grid modules
+// we should remove most of the mod.rs code expect the useful helpers
+pub mod graph;
+pub(crate) mod grid;
+pub(crate) mod sequence;
+pub(crate) mod usecase;
 
-pub struct Block {
+pub(crate) struct Block {
     pub name: String,
     pub line: usize,
     pub rows: Vec<Vec<(String, usize)>>,
 }
 
-pub struct Document {
+pub(crate) struct Document {
     pub blocks: Vec<Block>,
     pub statements: Vec<(usize, String)>,
 }
 
-pub fn validate_name(name: &str, prefix: &str, forbidden: &[char]) -> Result<(), String> {
+pub(crate) fn validate_name(name: &str, prefix: &str, forbidden: &[char]) -> Result<(), String> {
     if name.is_empty() {
         return Err("name must not be empty".to_owned());
     }
@@ -42,7 +46,7 @@ fn add_rows(block: &mut Block, content: &str, line: usize) {
     block.rows.extend(rows.filter(|cells| !cells.is_empty()));
 }
 
-pub fn parse_document(input: &str, expected: &str) -> Result<Document, String> {
+pub(crate) fn parse_document(input: &str, expected: &str) -> Result<Document, String> {
     let mut document = Document { blocks: Vec::new(), statements: Vec::new() };
     let mut open = false;
     for (index, raw) in input.lines().enumerate() {
@@ -83,7 +87,10 @@ pub fn parse_document(input: &str, expected: &str) -> Result<Document, String> {
 }
 
 /// Finds operators from left to right, returning trimmed endpoints.
-pub fn links<'a, K: Copy>(text: &'a str, ops: &'a [(&'a str, K)]) -> impl Iterator<Item = (&'a str, K, &'a str)> + 'a {
+pub(crate) fn links<'a, K: Copy>(
+    text: &'a str,
+    ops: &'a [(&'a str, K)],
+) -> impl Iterator<Item = (&'a str, K, &'a str)> + 'a {
     text.char_indices().filter_map(move |(index, _)| {
         ops.iter().find_map(|&(op, kind)| {
             text[index..].strip_prefix(op).map(|right| (text[..index].trim(), kind, right.trim()))

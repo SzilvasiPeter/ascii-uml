@@ -1,0 +1,33 @@
+---
+source: tests/graph.rs
+expression: snapshot(grid)
+---
+Input:
+alias {
+client: Client
+api: API
+db: Database
+cache: Cache
+}
+connection {
+client --> api: request
+api --> db: query
+api ..> cache: cache miss
+}
+layout {
+client, api
+db, cache
+}
+
+Output:
+  +---------+               +-----+
+  | Client  +----request--->| API |
+  +---------+               +-----+
+       +--------query--------+   :
+       |                   cache miss
+       |                       :
+       |                       :
+       v                       v
+ +-----------+             +-------+
+ | Database  |             | Cache |
+ +-----------+             +-------+

@@ -12,7 +12,7 @@ const COMMANDS: &[(&str, Runner)] = &[
     ("architecture", |input| grid::parse(input, EdgeRules::Architecture).map(|scene| scene.render())),
 ];
 
-pub fn usage() -> String {
+fn usage() -> String {
     let list = COMMANDS.iter().map(|(name, _)| format!("  {name:<13} Build a {name} diagram")).collect::<Vec<_>>();
     format!(
         "Create ASCII UML diagrams from text descriptions.\n\n\

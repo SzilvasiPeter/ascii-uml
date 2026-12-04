@@ -1,0 +1,12 @@
+---
+source: tests/graph.rs
+expression: snapshot(simple)
+---
+Input:
+layout { A, B }
+connection { A --> B }
+
+Output:
+ +---+     +---+
+ | A +---->| B |
+ +---+     +---+

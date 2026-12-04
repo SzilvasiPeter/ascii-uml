@@ -1,0 +1,26 @@
+---
+source: tests/graph.rs
+expression: snapshot(styles)
+---
+Input:
+layout { A, B; C, D }
+connection {
+A --> B: solid open
+A ..> C: dotted open
+B -|> D: closed
+C ... D: dotted none
+}
+
+Output:
+ +---+              +---+
+ | A +-solid open-->| B |
+ +---+              +---+
+dotted open           |
+   :               closed
+   :                  |
+   :                  |
+   :                  |
+   v                  v
+ +---+              +---+
+ | C +.dotted none..| D |
+ +---+              +---+
